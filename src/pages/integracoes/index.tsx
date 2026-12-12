@@ -11,6 +11,7 @@ import {
     Image03,
     Mail01,
     MessageChatCircle,
+    MessageCheckCircle,
     RefreshCw01,
     SearchSm,
     Table,
@@ -23,8 +24,9 @@ import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonList } from "@/components/shared/skeleton-list";
 import { IntegrationCard } from "@/components/features/integracoes/integration-card";
 import { IntegrationSlideout } from "@/components/features/integracoes/integration-slideout";
+import { MetaCard } from "@/components/features/integracoes/meta-card";
 import { errorMessage } from "@/lib/api";
-import { type IntegracaoResumo, type IntegrationProvider, integracoesApi, integracoesKeys } from "@/lib/api/integracoes";
+import { META_PROVIDER, type IntegracaoResumo, type IntegrationProvider, integracoesApi, integracoesKeys } from "@/lib/api/integracoes";
 import { useAuth } from "@/lib/auth";
 import { WhatsAppStatusDot } from "@/components/shared/whats-app-status-dot";
 import { AVISO_CHIP_DEDICADO } from "@/lib/labels/integracoes";
@@ -33,6 +35,7 @@ import { notify } from "@/lib/notify";
 /** Ícone por provedor — a tela toda fica reconhecível de relance. */
 const ICONES: Record<IntegrationProvider, React.FC<{ className?: string }>> = {
     uazapi: MessageChatCircle,
+    meta: MessageCheckCircle,
     kyllm: CpuChip01,
     plate: SearchSm,
     fipe: Table,
@@ -159,22 +162,36 @@ export default function IntegracoesPage() {
                 <ErrorState error={lista.error} onRetry={() => lista.refetch()} />
             ) : (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {(lista.data ?? []).map((resumo) => (
-                        <IntegrationCard
-                            key={resumo.provider}
-                            resumo={resumo}
-                            icon={ICONES[resumo.provider]}
-                            podeEditar={podeEditar}
-                            podeTestar={podeTestar}
-                            onConfigurar={() => setAberto(resumo.provider)}
-                            onTestar={podeTestar ? () => testar.mutate(resumo.provider) : undefined}
-                            isTesting={testando === resumo.provider}
-                            onToggle={podeEditar ? (ligado) => alternar.mutate({ provider: resumo.provider, enabled: ligado }) : undefined}
-                            isToggling={alternar.isPending}
-                        >
-                            <ResumoDoCard resumo={resumo} estadoWhats={statusWhats.data?.estado} />
-                        </IntegrationCard>
-                    ))}
+                    {/* A Meta tem card PRÓPRIO (meta-card.tsx), com configuração dentro: ela não passa
+                        pelo slideout genérico porque não está na união `IntegrationProvider` desta
+                        onda. Ele entra logo depois do WhatsApp (uazapi) porque as duas convivem — a
+                        Meta fala com o cliente, a uazapi com o grupo da oficina. */}
+                    {(lista.data ?? []).flatMap((resumo) => {
+                        if ((resumo.provider as string) === META_PROVIDER) return [];
+
+                        const cartoes = [
+                            <IntegrationCard
+                                key={resumo.provider}
+                                resumo={resumo}
+                                icon={ICONES[resumo.provider]}
+                                podeEditar={podeEditar}
+                                podeTestar={podeTestar}
+                                onConfigurar={() => setAberto(resumo.provider)}
+                                onTestar={podeTestar ? () => testar.mutate(resumo.provider) : undefined}
+                                isTesting={testando === resumo.provider}
+                                onToggle={podeEditar ? (ligado) => alternar.mutate({ provider: resumo.provider, enabled: ligado }) : undefined}
+                                isToggling={alternar.isPending}
+                            >
+                                <ResumoDoCard resumo={resumo} estadoWhats={statusWhats.data?.estado} />
+                            </IntegrationCard>,
+                        ];
+
+                        if (resumo.provider === "uazapi") {
+                            cartoes.push(<MetaCard key={META_PROVIDER} podeEditar={podeEditar} podeTestar={podeTestar} />);
+                        }
+
+                        return cartoes;
+                    })}
                 </div>
             )}
 

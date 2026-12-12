@@ -1,4 +1,4 @@
-// Garante o que a tela de Integrações assume: os 11 providers existem, cada um tem rótulo,
+// Garante o que a tela de Integrações assume: os 12 providers existem, cada um tem rótulo,
 // as chaves de query são sempre ["integracoes", tenantId, ...] e os rótulos de estado cobrem
 // todos os valores possíveis (nenhum "undefined" vazando para a interface).
 import { describe, expect, it } from "vitest";
@@ -16,9 +16,16 @@ import {
 } from "@/lib/labels/integracoes";
 
 describe("providers de integração", () => {
-    it("são exatamente os 11 cards da tela", () => {
-        expect(INTEGRATION_PROVIDERS).toHaveLength(11);
-        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(11);
+    // O NÚMERO CRAVADO É O PONTO, não um detalhe a manter: `INTEGRATION_PROVIDER_LABELS` e o
+    // mapa de ícones da página são `Record<IntegrationProvider, …>` EXAUSTIVOS, então provider
+    // novo sem rótulo ou sem ícone já não compila — mas provider novo que ninguém montou na tela
+    // compila e some. Esta contagem obriga quem acrescentou a passar por aqui.
+    //
+    // 12 desde 12/12/2026, quando entrou `meta` (WhatsApp oficial da Meta), que convive com a
+    // `uazapi` em vez de substituí-la.
+    it("são exatamente os 12 cards da tela", () => {
+        expect(INTEGRATION_PROVIDERS).toHaveLength(12);
+        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(12);
     });
 
     it("todos têm rótulo em pt-BR", () => {
