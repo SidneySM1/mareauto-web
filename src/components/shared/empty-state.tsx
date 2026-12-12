@@ -12,6 +12,12 @@ export interface EmptyStateAction {
     onClick?: () => void;
     href?: string;
     icon?: FC<{ className?: string }>;
+    /**
+     * Botão ocupado: mostra o giro e PARA DE ACEITAR CLIQUE. Vale para ação que demora de
+     * verdade — "Gerar mais sugestões" leva mais de 13 s, e sem isto o segundo clique dispara um
+     * segundo lote que briga com o primeiro pelos mesmos veículos.
+     */
+    isLoading?: boolean;
 }
 
 export interface EmptyStateProps {
@@ -54,7 +60,12 @@ export function EmptyIllustration({ className }: { className?: string }) {
 function renderAction(action: EmptyStateAction | ReactNode, primary: boolean) {
     if (!action) return null;
     if (!isAction(action)) return action;
-    const common = { size: primary ? ("lg" as const) : ("md" as const), iconLeading: action.icon, className: primary ? "min-h-11" : undefined };
+    const common = {
+        size: primary ? ("lg" as const) : ("md" as const),
+        iconLeading: action.icon,
+        className: primary ? "min-h-11" : undefined,
+        isLoading: action.isLoading,
+    };
     if (action.href) {
         return (
             <Button href={action.href} color={primary ? "primary" : "link-color"} {...common}>

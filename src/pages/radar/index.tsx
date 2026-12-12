@@ -409,7 +409,7 @@ export default function RadarPage() {
                 temFiltro
                     ? { label: "Limpar filtros", onClick: () => setParams(new URLSearchParams(), { replace: true }) }
                     : can("radar.gerar_mais")
-                      ? { label: "Gerar mais sugestões agora", onClick: () => gerar.mutate(), icon: MagicWand01 }
+                      ? { label: "Gerar mais sugestões agora", onClick: () => gerar.mutate(), icon: MagicWand01, isLoading: gerar.isPending }
                       : undefined
             }
             secondary={
@@ -619,7 +619,7 @@ export default function RadarPage() {
                             rodape={<div className="w-full max-w-100">{vazio}</div>}
                         >
                             {(cartao, indice) => (
-                                <div className={cx("flex h-dvh items-center justify-center lg:h-full lg:px-6 lg:py-4", reduzirMovimento && "h-auto")}>
+                                <div className={cx("flex h-full items-center justify-center lg:px-6 lg:py-4", reduzirMovimento && "h-auto")}>
                                     <div className="w-full lg:max-w-120">
                                         <RadarCard
                                             cartao={cartao}

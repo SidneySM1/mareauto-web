@@ -394,6 +394,30 @@ describe("deck", () => {
     });
 });
 
+describe("altura do deck", () => {
+    // REGRESSÃO MEDIDA EM 12/12/2026.
+    //
+    // O deck era `h-dvh` — a tela inteira. Só que ele divide a coluna com o cabeçalho e os
+    // banners, então sobrava para ele a tela MENOS 94 px, e ele insistia em ocupar 674. O pai é
+    // `overflow-hidden`, e `overflow:hidden` não impede rolagem por programa: ao trazer para a
+    // vista o cartão com foco, o navegador rolava o pai os mesmos 94 px. Iam junto o cabeçalho
+    // inteiro (com o X de "Sair do Radar", que parou em −86 px) e o topo do painel lateral, onde
+    // ficam as abas do veículo. Sem barra de rolagem, sem erro no console, sem saída da tela.
+    //
+    // Nenhum teste pegou porque todos olhavam CONTEÚDO, e isto é geometria. Este olha a classe:
+    // é o que separa "ocupa o espaço que tem" de "ocupa a tela".
+    it("ocupa o espaço que sobra, e não a tela inteira", () => {
+        const html = render(
+            <ReelsDeck cartoes={[cartao]} ativo={0} onAtivoChange={() => {}}>
+                {(c) => <RadarCard cartao={c} />}
+            </ReelsDeck>,
+        );
+
+        expect(html).not.toContain("h-dvh");
+        expect(html).toContain("h-full");
+    });
+});
+
 describe("painel lateral", () => {
     it("mostra as abas e o histórico do veículo", () => {
         const html = render(<RadarSidePanel cartao={cartao} detalhe={detalhe} carregando={false} />);

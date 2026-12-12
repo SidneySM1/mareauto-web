@@ -153,8 +153,13 @@ export function RadarCard({
                     ? // No foco quem manda na altura é o modal: o cartão ocupa o que recebeu.
                       "h-full max-h-[85dvh] rounded-2xl shadow-xl"
                     : deck
-                      ? // h-dvh + snap-start: uma sugestão por tela, rolagem com encaixe (TELAS §5.1).
-                        "h-dvh w-full snap-start snap-always lg:h-auto lg:max-h-[85vh] lg:rounded-2xl lg:shadow-xl"
+                      ? // Uma sugestão por tela, rolagem com encaixe (TELAS §5.1).
+                        //
+                        // `h-full` E NÃO `h-dvh`: a "tela" do deck é o espaço que sobra depois do
+                        // cabeçalho e dos banners, não o viewport. Com `h-dvh` o cartão ficava mais
+                        // alto que o próprio deck e empurrava o pai `overflow-hidden` a rolar — o
+                        // cabeçalho saía de vista com o X de "Sair do Radar" junto. 12/12/2026.
+                        "h-full w-full snap-start snap-always lg:h-auto lg:max-h-[85vh] lg:rounded-2xl lg:shadow-xl"
                       : "h-full rounded-2xl ring-1 ring-secondary ring-inset",
                 deck && ativo && !expandido && "lg:ring-radar lg:glow-radar",
                 onAbrirFoco && !expandido && "cursor-pointer",
@@ -162,7 +167,11 @@ export function RadarCard({
             )}
         >
             {/* ── Metade superior: a foto do modelo ───────────────────────── */}
-            <div className={cx("relative shrink-0 overflow-hidden bg-secondary", deck ? "h-[42dvh] min-h-45 lg:h-64" : "h-36")}>
+            {/* 42% DO CARTÃO, não 42% da tela. Com `42dvh` a foto era medida contra o viewport
+                enquanto o cartão passava a medir o espaço do deck — proporções diferentes, e no
+                celular a foto comia mais da metade do que sobrava para o texto. A porcentagem
+                resolve contra o cartão, que tem altura definida (`h-full`). */}
+            <div className={cx("relative shrink-0 overflow-hidden bg-secondary", deck ? "h-2/5 min-h-45 lg:h-64" : "h-36")}>
                 {veiculo?.imagemUrl && imagemOk !== "falhou" && (
                     <img
                         src={veiculo.imagemUrl}

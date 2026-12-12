@@ -396,6 +396,9 @@ export const radarApi = {
 
     desfazer: (id: string) => request<DecisaoResponse>(`${base}/sugestoes/${id}/desfazer`, { method: "POST" }),
 
+    /** Histórico de Radar de UM veículo — o que a aba "Radar" da ficha mostra. Todos os estados. */
+    doVeiculo: (veiculoId: string) => request<SugestaoAnterior[]>(`${base}/veiculos/${veiculoId}/sugestoes`),
+
     /** "Gerar mais agora" (Dono/Gerente), até 3×/dia → `429 limite_geracao_diaria`. */
     gerar: () => request<GerarResponse>(`${base}/gerar`, { method: "POST" }),
 
@@ -412,4 +415,5 @@ export const radarKeys = {
     previa: (tenantId: string | null | undefined, id: string) => ["radar", tenantId ?? null, "previa", id] as const,
     metricas: (tenantId: string | null | undefined, de?: string, ate?: string) => ["radar", tenantId ?? null, "metricas", de ?? null, ate ?? null] as const,
     alertas: (tenantId: string | null | undefined) => ["radar", tenantId ?? null, "regras"] as const,
+    doVeiculo: (tenantId: string | null | undefined, veiculoId: string) => ["radar", tenantId ?? null, "veiculo", veiculoId] as const,
 };

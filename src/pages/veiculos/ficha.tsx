@@ -8,6 +8,7 @@ import { Link, useParams } from "react-router";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
+import { VehicleRadarTab } from "@/components/features/radar/vehicle-radar-tab";
 import { ManuaisSheet } from "@/components/features/tecnico/manuais-sheet";
 import { RegistrarKmSheet } from "@/components/features/veiculos/registrar-km-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -307,14 +308,7 @@ export default function VeiculoFichaPage() {
                         </Cartao>
                     )}
 
-                    {aba === "radar" && (
-                        <EmptyState
-                            compact
-                            icon={Target04}
-                            title="Sugestões do Radar"
-                            description="A lista de sugestões e matches deste veículo aparece aqui quando o módulo Radar estiver ligado."
-                        />
-                    )}
+                    {aba === "radar" && <VehicleRadarTab veiculoId={id} />}
                 </section>
             </div>
 

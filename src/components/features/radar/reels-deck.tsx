@@ -120,10 +120,21 @@ export function ReelsDeck({ cartoes, ativo, onAtivoChange, onExibido, rodape, ch
             <div
                 ref={container}
                 data-testid="radar-deck"
+                // `h-full` E NÃO `h-dvh`. O deck não ocupa a tela: ocupa o que sobra DEPOIS do
+                // cabeçalho e dos banners, que são irmãos dele na mesma coluna. Com `h-dvh` ele
+                // ficava exatamente a altura deles mais alto que o próprio espaço — medido em
+                // 12/12/2026: espaço 580 px, deck 674 px, transbordo 94 px.
+                //
+                // O estrago não era o deck: era o PAI, que é `overflow-hidden`. `overflow:hidden`
+                // não impede rolagem por programa, e o navegador rola esse contêiner sozinho ao
+                // trazer para a vista o cartão que recebeu foco. Ele rolava os mesmos 94 px, e
+                // junto iam embora o cabeçalho inteiro — com o X de "Sair do Radar" parando em
+                // −86 px — e o topo do painel lateral, onde ficam as abas do veículo. Sem barra
+                // de rolagem à vista e sem erro: a tela simplesmente não tinha mais saída.
                 className={
                     reduzirMovimento
-                        ? "h-dvh overflow-y-auto overscroll-contain"
-                        : "h-dvh snap-y snap-mandatory overflow-y-scroll overscroll-contain scrollbar-hide!"
+                        ? "h-full overflow-y-auto overscroll-contain"
+                        : "h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain scrollbar-hide!"
                 }
             >
                 {cartoes.map((cartao, indice) => (
@@ -131,7 +142,10 @@ export function ReelsDeck({ cartoes, ativo, onAtivoChange, onExibido, rodape, ch
                         key={cartao.id}
                         data-indice={indice}
                         data-sugestao-id={cartao.id}
-                        className={reduzirMovimento ? "min-h-dvh" : "snap-start snap-always"}
+                        // Cada item é UMA tela do deck: `h-full` faz o encaixe parar no lugar
+                        // certo. Com movimento reduzido o item cresce (os botões Anterior/Próxima
+                        // entram abaixo do cartão), então ali é piso, não altura fixa.
+                        className={reduzirMovimento ? "min-h-full" : "h-full snap-start snap-always"}
                     >
                         {children(cartao, indice)}
 
@@ -163,7 +177,7 @@ export function ReelsDeck({ cartoes, ativo, onAtivoChange, onExibido, rodape, ch
                     </div>
                 ))}
 
-                {rodape && <div className="flex min-h-dvh snap-start items-center justify-center p-6">{rodape}</div>}
+                {rodape && <div className="flex min-h-full snap-start items-center justify-center p-6">{rodape}</div>}
             </div>
         </>
     );
