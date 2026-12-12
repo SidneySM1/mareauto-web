@@ -2,11 +2,15 @@ name: Testes e imagem
 
 # Testa e publica a imagem do front. NÃO faz deploy: quem implanta é o `neohub`, que é onde
 # mora o compose — o mesmo arranjo do Assinko e do Koryum.
+# `main` é a branch do projeto, e a única que sai desta máquina. `staging` existe só no
+# computador do Sidney, para experimentar antes de publicar — por isso NÃO está aqui: um
+# gatilho numa branch que nunca é empurrada é instrução morta, e quem ler depois vai procurar
+# um ambiente de staging que não existe neste produto.
 on:
   push:
-    branches: [staging, main]
+    branches: [main]
   pull_request:
-    branches: [staging]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
