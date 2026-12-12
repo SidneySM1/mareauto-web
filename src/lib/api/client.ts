@@ -26,6 +26,12 @@ export class ApiError extends Error {
     readonly data: ApiErrorBody | undefined;
     /** Erros por campo (`400 validacao`). */
     readonly fields: Record<string, string> | undefined;
+    /**
+     * Identificador da requisição no log do servidor. Só vem no `500`, e é o ÚNICO fio que liga
+     * o que o usuário viu à linha de log que explica o porquê. Sem ele, "deu erro ao gerar
+     * sugestões" é tudo o que o suporte recebe.
+     */
+    readonly traceId: string | undefined;
 
     constructor(status: number, message: string, data?: ApiErrorBody) {
         super(message);
@@ -34,6 +40,7 @@ export class ApiError extends Error {
         this.data = data;
         this.code = typeof data?.code === "string" ? data.code : undefined;
         this.fields = data?.fields;
+        this.traceId = typeof data?.traceId === "string" ? data.traceId : undefined;
     }
 
     static async fromResponse(res: Response): Promise<ApiError> {
@@ -239,8 +246,22 @@ export async function requestBlob(path: string, query?: Record<string, QueryValu
 }
 
 /** Mensagem amigável para qualquer erro (ApiError ou não) — usada em toasts e ErrorState. */
+/**
+ * Mensagem pronta para mostrar a quem está usando o sistema.
+ *
+ * ANEXA O CÓDIGO DO SUPORTE quando a API manda um. Isso acontece só no `500`, e era aí que estava
+ * o furo: a própria mensagem do servidor dizia "informe o código ao suporte" e o código não
+ * aparecia em lugar nenhum da tela. Quem recebe o chamado ficava com "deu erro" e nada para
+ * procurar no log — e quem está do outro lado, com uma instrução impossível de cumprir.
+ *
+ * Aqui e não em cada `notify`: os 179 toasts de erro do sistema passam por esta função, e o
+ * `ErrorState` também. Um lugar, cobertura inteira.
+ */
 export function errorMessage(error: unknown, fallback = "Algo deu errado. Tente de novo."): string {
-    if (error instanceof ApiError) return error.message || fallback;
+    if (error instanceof ApiError) {
+        const texto = error.message || fallback;
+        return error.traceId ? `${texto} (código ${error.traceId})` : texto;
+    }
     if (error instanceof Error && error.name === "AbortError") return fallback;
     if (error instanceof TypeError) return "Sem conexão com o servidor. Verifique sua internet e tente de novo.";
     if (error instanceof Error && error.message) return error.message;

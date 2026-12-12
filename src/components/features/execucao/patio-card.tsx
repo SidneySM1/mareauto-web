@@ -8,7 +8,7 @@ import type { FC } from "react";
 import { AlertTriangle, Camera01, ClipboardCheck, Clock, DotsVertical, Package, Play, User01 } from "@untitledui/icons";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Button } from "@/components/base/buttons/button";
-import { BrandLogo } from "@/components/shared/brand-logo";
+import { VehiclePreview } from "@/components/shared/vehicle-preview";
 import { ContactActions } from "@/components/shared/contact-actions";
 import { PlateBadge } from "@/components/shared/plate-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -65,29 +65,64 @@ export function PatioCard({
                 // colunas e o conteúdo tem altura variável (queixa de uma ou duas linhas, com ou sem
                 // apontamento). Sem isso o botão de ação parava numa altura diferente em cada card,
                 // e a grade virava uma escada — justamente no botão que o mecânico procura primeiro.
-                "flex h-full flex-col gap-3 rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary ring-inset",
+                // `overflow-hidden`: a foto encosta nas bordas do card, e sem isto os cantos da
+                // imagem passariam por fora do arredondamento do card.
+                "flex h-full flex-col overflow-hidden rounded-2xl bg-primary shadow-xs ring-1 ring-secondary ring-inset",
                 atrasada && "ring-error",
                 emExecucao && !atrasada && "ring-brand",
                 className,
             )}
         >
-            {/* Identificação: placa grande e modelo — é como o mecânico reconhece o carro no pátio */}
-            <header className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                    <BrandLogo brand={os.veiculo.marca} src={os.veiculo.logoUrl} size="md" />
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                            <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />
-                            <span className="shrink-0 text-xs text-quaternary tabular-nums">#{os.numero}</span>
-                        </div>
-                        <p className="mt-1 truncate text-md font-semibold text-primary">
-                            {os.veiculo.familia || os.veiculo.modelo}
-                            {os.veiculo.anoModelo ? ` · ${os.veiculo.anoModelo}` : ""}
-                        </p>
-                    </div>
+            {/* ── Identificação: a foto do carro, com placa e situação por cima ──────────────
+                O card já era o jeito de reconhecer o carro no pátio, mas reconhecia por TEXTO. Quem
+                está de pé no meio da oficina acha o carro olhando para ele, não lendo — e um Argo
+                prata entre dois Strada se resolve antes pela imagem do que pela placa.
+
+                A foto é a DAQUELE carro quando a oficina já tirou uma no check-in; sem ela entra a
+                imagem do modelo e, sem nem isso, a silhueta da categoria (o `VehiclePreview` cuida
+                dos três casos e nunca deixa retângulo vazio).
+
+                O banner ABSORVEU a linha de cabeçalho que existia aqui: a placa e a situação agora
+                moram sobre a imagem. O card cresce bem menos do que uma faixa a mais custaria, e a
+                placa continua sendo a coisa mais legível do conjunto — que é o que decide quando a
+                foto é só do modelo e o carro de verdade é de outra cor. */}
+            <header className="relative shrink-0">
+                <VehiclePreview
+                    brand={os.veiculo.marca}
+                    modelFamily={os.veiculo.familia}
+                    year={os.veiculo.anoModelo}
+                    imageUrl={os.veiculo.imagemUrl}
+                    logoUrl={os.veiculo.logoUrl}
+                    category={os.veiculo.categoria}
+                    size="md"
+                    className="rounded-none"
+                />
+
+                {/* Degradê para a placa ficar legível sobre foto clara. `pointer-events-none`
+                    porque isto cobre a imagem inteira. */}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-black/55"
+                />
+
+                <div className="absolute top-2 right-2">
+                    <StatusBadge status={os.status} size="sm" />
                 </div>
-                <StatusBadge status={os.status} size="sm" />
+
+                <div className="absolute inset-x-3 bottom-2 flex items-end justify-between gap-2">
+                    <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />
+                    <span className="shrink-0 text-xs font-semibold text-white tabular-nums drop-shadow">#{os.numero}</span>
+                </div>
             </header>
+
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                {/* A COR ENTRA AQUI, e não é enfeite: enquanto a foto for a do modelo, ela é o que
+                    separa "o Argo" de "o Argo prata". Some quando o cadastro não tem a cor. */}
+                <p className="truncate text-md font-semibold text-primary">
+                    {os.veiculo.familia || os.veiculo.modelo}
+                    {os.veiculo.anoModelo ? ` · ${os.veiculo.anoModelo}` : ""}
+                    {os.veiculo.cor ? <span className="font-normal text-tertiary"> · {os.veiculo.cor}</span> : null}
+                </p>
 
             {/* Cliente e contato */}
             <div className="flex items-center justify-between gap-2">
@@ -176,6 +211,7 @@ export function PatioCard({
                     </Dropdown.Root>
                 </footer>
             )}
+            </div>
         </article>
     );
 }

@@ -36,6 +36,7 @@ import { orcamentoPublicRoutes, orcamentoRoutes } from "@/pages/orcamento/routes
 import { osPublicRoutes, osRoutes } from "@/pages/os/routes";
 import { execucaoRoutes } from "@/pages/patio/routes";
 import { pesquisaPublicRoutes, pesquisaRoutes } from "@/pages/pesquisas/routes";
+import { portfolioPublicRoutes, portfolioRoutes } from "@/pages/portfolio/routes";
 import { radarRoutes } from "@/pages/radar/routes";
 import { tecnicoRoutes } from "@/pages/tecnico/routes";
 import { relatoriosRoutes } from "@/pages/relatorios/routes";
@@ -84,6 +85,7 @@ const MODULE_ROUTES: RouteObject[] = [
     ...osRoutes,
     ...agendaRoutes,
     ...pesquisaRoutes,
+    ...portfolioRoutes,
     ...orcamentoRoutes,
     ...execucaoRoutes,
     ...garantiaRoutes,
@@ -106,6 +108,8 @@ const MODULE_PUBLIC_ROUTES: RouteObject[] = [
     ...clientesPublicRoutes,
     ...osPublicRoutes,
     ...pesquisaPublicRoutes,
+    // `/port/:id` — a vitrine. Fora do AppLayout, como as demais públicas.
+    ...portfolioPublicRoutes,
     ...orcamentoPublicRoutes,
     ...agendaPublicRoutes,
 ];

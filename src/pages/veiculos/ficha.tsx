@@ -452,7 +452,11 @@ function RetratoDoCarro({
         : daEntrada
           ? legendaDaFoto(daEntrada)
           : previa
-            ? `Foto: ${previa.source === "wikipedia" ? "Wikipedia" : previa.source}${previa.title ? ` · ${previa.title}` : ""}`
+            ? // DIZ QUE NÃO É O CARRO DELE. Antes a legenda dava só a fonte ("Foto: Wikipedia ·
+              // Hyundai Tucson"), o que informa de onde veio mas não o que importa: que isto é
+              // uma ilustração do MODELO, e que este carro ainda não tem foto. Quem bate o olho
+              // numa foto de carro na ficha de um carro conclui o óbvio e conclui errado.
+              `Ilustração do modelo — este carro ainda não tem foto (${previa.source === "wikipedia" ? "Wikipedia" : previa.source}${previa.title ? ` · ${previa.title}` : ""})`
             : "Sem foto do modelo — mostrando a silhueta";
 
     return (

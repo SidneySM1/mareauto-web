@@ -104,6 +104,11 @@ const MATRIX = {
     // Gerente não cria Owner
     "equipe.editar": "✓✓------",
     "equipe.convidar": "✓✓------",
+    // Vitrine pública (`/port/{slug}`): quem monta é dono, gerente e comercial — é peça de
+    // divulgação, não ajuste de sistema. A recepção VÊ para poder mandar o link, e não edita.
+    // Espelha a matriz do backend em `MareAuto.API/Common/Permissoes.cs`.
+    "portfolio.ver": "✓✓✓✓----",
+    "portfolio.editar": "✓✓-✓----",
     "configuracoes.editar": "✓✓------",
     "configuracoes.modulos": "✓-------",
     "auditoria.ver": "✓✓------",

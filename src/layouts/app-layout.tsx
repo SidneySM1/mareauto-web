@@ -30,6 +30,7 @@ import { mensagensNavItems } from "@/pages/mensagens/routes";
 import { osNavItems } from "@/pages/os/routes";
 import { execucaoNavItems } from "@/pages/patio/routes";
 import { pesquisaNavItems } from "@/pages/pesquisas/routes";
+import { portfolioNavItems } from "@/pages/portfolio/routes";
 import { radarNavItems } from "@/pages/radar/routes";
 import { tecnicoNavItems } from "@/pages/tecnico/routes";
 import { relatoriosNavItems } from "@/pages/relatorios/routes";
@@ -62,6 +63,7 @@ const NAV_ITEMS: NavItem[] = mergeNavItems(
     radarNavItems,
     // Biblioteca técnica (só link): item de "cadastros", porque é acervo da oficina.
     tecnicoNavItems,
+    portfolioNavItems,
 );
 
 /**

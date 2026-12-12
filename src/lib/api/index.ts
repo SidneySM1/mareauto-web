@@ -23,6 +23,7 @@ import { orcamentoApi } from "./orcamento";
 import { osApi } from "./os";
 import { pesquisasApi } from "./pesquisas";
 import { niveisApi } from "./niveis";
+import { portfolioApi } from "./portfolio";
 import { radarApi } from "./radar";
 import { tecnicoApi } from "./tecnico";
 import { relatoriosApi } from "./relatorios";
@@ -55,6 +56,7 @@ export const api = {
     configuracoes: configuracoesApi,
     relatorios: relatoriosApi,
     estoque: estoqueApi,
+    portfolio: portfolioApi,
     radar: radarApi,
     niveis: niveisApi,
     tecnico: tecnicoApi,
