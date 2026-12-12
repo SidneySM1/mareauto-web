@@ -1,4 +1,4 @@
-# mare-web
+# mareauto-web
 
 O **front** do Maré Auto (sistema de gestão para oficina mecânica / autocenter).
 React 19 + Vite + TypeScript + Tailwind v4 + react-aria (Untitled UI). PWA.
@@ -13,7 +13,7 @@ era `src/frontend/src/pages/radar/index.tsx` agora é `src/pages/radar/index.tsx
 `git log -- src/pages/radar` responde aqui.
 
 > Consequência de reenraizar: um `git log` deste repositório não encontra os commits pelo caminho
-> antigo. Se precisar da história com os caminhos do monorepo, ela continua inteira no `mare-app`
+> antigo. Se precisar da história com os caminhos do monorepo, ela continua inteira no `mareauto-app`
 > (que preservou os caminhos originais) e no `mare-auto` local.
 
 ## Rodar
@@ -42,12 +42,12 @@ npx vite build
 ## Imagem
 
 ```bash
-docker build -f docker/Dockerfile -t mare-web .
+docker build -f docker/Dockerfile -t mareauto-web .
 ```
 
 Build do Vite em Node e entrega estática por nginx, sem Node em produção. O build de verdade
 acontece no GitHub Actions (`.github/workflows/build.yml`), que publica em
-`ghcr.io/<owner>/mare-web` com o SHA do commit e `latest`.
+`ghcr.io/<owner>/mareauto-web` com o SHA do commit e `latest`.
 
 **Por que não se constrói no servidor:** a EC2 de staging é compartilhada com vários sistemas.
 
@@ -64,9 +64,9 @@ As duas apontam para o mesmo commit: a produção ainda não existe.
 
 | | repositório |
 |---|---|
-| backend do Maré Auto | `mare-app` |
+| backend do Maré Auto | `mareauto-app` |
 | infraestrutura (compose, nginx do edge, deploy) | `neohub`, branch `staging` |
-| especificação do produto, incluindo `TELAS.md` e o contrato da API | `mare-app`, em `docs/` |
+| especificação do produto, incluindo `TELAS.md` e o contrato da API | `mareauto-app`, em `docs/` |
 
 ## O contrato com a API não tem rede de proteção
 
