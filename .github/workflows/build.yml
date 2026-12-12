@@ -1,0 +1,64 @@
+name: Testes e imagem
+
+# Testa e publica a imagem do front. NÃO faz deploy: quem implanta é o `neohub`, que é onde
+# mora o compose — o mesmo arranjo do Assinko e do Koryum.
+on:
+  push:
+    branches: [staging, main]
+  pull_request:
+    branches: [staging]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGEM: ghcr.io/${{ github.repository_owner }}/mare-web
+
+jobs:
+  testes:
+    name: Tipos, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # `tsc -b` ANTES dos testes de propósito: erro de tipo aparece em segundos, e o teste
+      # de render leva minutos. Falhar cedo é mais barato que falhar completo.
+      - run: npx tsc -b
+      - run: npx vitest run
+      - run: npx vite build
+
+  imagem:
+    name: Publicar imagem
+    needs: testes
+    # Pull request não publica: só valida.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGEM }}:${{ github.sha }}
+            ${{ env.IMAGEM }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
