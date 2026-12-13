@@ -15,7 +15,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { RadarCard } from "@/components/features/radar/radar-card";
-import { RadarListMode } from "@/components/features/radar/radar-list-mode";
 import { RadarSidePanel } from "@/components/features/radar/radar-side-panel";
 import { ReelsDeck } from "@/components/features/radar/reels-deck";
 import type { CartaoDoRadar, DetalheDoRadar, FilaDoRadar } from "@/lib/api/radar";
@@ -174,11 +173,15 @@ describe("tela do Radar", () => {
         expect(html.length).toBeGreaterThan(200);
     });
 
-    // O "X" de sair foi desenhado para o CELULAR, onde `/radar` é tela cheia e não há outra saída.
-    // No desktop a barra lateral do sistema (Início, OS, Pátio) está visível ao lado nos dois modos,
-    // e o X virava um botão de fechar modal numa tela que não é modal — no meio da tela, colado na
-    // coluna de filtros.
-    it("o X de sair existe, mas se esconde no desktop", () => {
+    // O CABEÇALHO inteiro foi desenhado para o CELULAR, onde `/radar` é tela cheia: o header e a
+    // barra inferior do app se escondem, e sem esta faixa não há como sair nem saber em que ponto
+    // da fila se está. No desktop a barra lateral do sistema (Início, OS, Pátio) fica ao lado o
+    // tempo todo, e a faixa só atravessava a tela para repetir "1 de 12" — que agora vive na coluna
+    // de filtros, embaixo de "Gerar mais agora".
+    //
+    // O teste mede o CABEÇALHO e não o X: desde 13/12/2026 é ele que carrega o `lg:hidden`, e
+    // afirmar isso do botão passaria a mentir no dia em que alguém mexesse no header.
+    it("o cabeçalho do Radar existe, mas se esconde no desktop", () => {
         const html = render(
             <AuthProvider>
                 <RadarPage />
@@ -186,11 +189,13 @@ describe("tela do Radar", () => {
             semearFila(),
         );
 
-        const botao = /<button[^>]*aria-label="Sair do Radar"[^>]*>/.exec(html)?.[0] ?? "";
-        expect(botao).not.toBe("");
-        expect(botao).toContain("lg:hidden");
-    });
+        const cabecalho = /<header[^>]*>/.exec(html)?.[0] ?? "";
+        expect(cabecalho).not.toBe("");
+        expect(cabecalho).toContain("lg:hidden");
 
+        // E o X continua existindo dentro dele — é a única saída no celular.
+        expect(html).toContain('aria-label="Sair do Radar"');
+    });
 });
 
 describe("RadarCard", () => {
@@ -387,32 +392,6 @@ describe("RadarCard", () => {
 
         expect(html).toContain("h-full");
         expect(html).toContain("mt-auto");
-    });
-});
-
-describe("modo lista", () => {
-    it("renderiza um card por sugestão", () => {
-        const html = render(
-            <RadarListMode
-                cartoes={[cartao, { ...cartao, id: "s-2", headline: "Gol 2015 de Marina: revisão vencida" }]}
-                onMatch={() => {}}
-                onPular={() => {}}
-                onAdiar={() => {}}
-                onNaoSeAplica={() => {}}
-                onVerVeiculo={() => {}}
-            />,
-        );
-
-        expect(html).toContain("Civic 2008 de Sidney");
-        expect(html).toContain("Gol 2015 de Marina");
-    });
-
-    it("lista vazia não quebra", () => {
-        const html = render(
-            <RadarListMode cartoes={[]} onMatch={() => {}} onPular={() => {}} onAdiar={() => {}} onNaoSeAplica={() => {}} onVerVeiculo={() => {}} />,
-        );
-
-        expect(html).toContain("<ul");
     });
 });
 

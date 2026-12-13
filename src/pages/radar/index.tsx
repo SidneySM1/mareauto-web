@@ -14,7 +14,7 @@
 // borda do cartão em foco. O corpo fica em tokens semânticos, porque isto é lido no sol do pátio.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronUp, Eye, HelpCircle, List, MagicWand01, RefreshCw01, Rows01, XClose } from "@untitledui/icons";
+import { ChevronUp, Eye, HelpCircle, MagicWand01, RefreshCw01, XClose } from "@untitledui/icons";
 import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
@@ -22,7 +22,6 @@ import { MatchSheet } from "@/components/features/radar/match-sheet";
 import { NotApplicableSheet } from "@/components/features/radar/not-applicable-sheet";
 import { RadarCard } from "@/components/features/radar/radar-card";
 import { RadarFocusModal } from "@/components/features/radar/radar-focus-modal";
-import { RadarListMode } from "@/components/features/radar/radar-list-mode";
 import { RadarSidePanel } from "@/components/features/radar/radar-side-panel";
 import { ReelsDeck, usePrefersReducedMotion } from "@/components/features/radar/reels-deck";
 import { BottomSheet } from "@/components/shared/bottom-sheet";
@@ -41,9 +40,6 @@ import { RADAR_SHORTCUTS, RADAR_SIGNAL_CODES, RADAR_SNOOZE_DAYS, RADAR_TEXTS, ty
 import { notify } from "@/lib/notify";
 import { cx } from "@/utils/cx";
 
-/** Preferência de modo lista: por usuário, no navegador (TELAS §5.7). */
-const CHAVE_DO_MODO = "mare_radar_modo";
-
 /** Espera antes de mandar as exibições em lote (um POST por cartão rolado gastaria 4G do pátio). */
 const INTERVALO_DO_LOTE_MS = 4000;
 
@@ -56,14 +52,6 @@ export default function RadarPage() {
     const queryClient = useQueryClient();
     const [params, setParams] = useSearchParams();
     const reduzirMovimento = usePrefersReducedMotion();
-
-    const [modoLista, setModoLista] = useState(() => {
-        try {
-            return localStorage.getItem(CHAVE_DO_MODO) === "lista";
-        } catch {
-            return false;
-        }
-    });
 
     const prioridade = (RADAR_PRIORITIES as readonly string[]).includes(params.get("prioridade") ?? "") ? (params.get("prioridade") as RadarPriority) : null;
     const sinal = RADAR_SIGNAL_CODES.includes(params.get("sinal") ?? "") ? params.get("sinal") : null;
@@ -127,7 +115,7 @@ export default function RadarPage() {
         queryKey: radarKeys.detalhe(tenant?.id, cartaoAtivo?.id ?? ""),
         queryFn: () => radarApi.detalhe(cartaoAtivo!.id),
         // Só o desktop tem painel lateral: no celular não se gasta requisição com ele.
-        enabled: !!cartaoAtivo?.id && !modoLista,
+        enabled: !!cartaoAtivo?.id,
         staleTime: 60_000,
     });
 
@@ -292,15 +280,6 @@ export default function RadarPage() {
         return () => window.removeEventListener("keydown", ouvir);
     }, [ativo, cartoes, matchDe, naoSeAplicaDe, adiarDe, can, navigate, pular]);
 
-    const trocarModo = (lista: boolean) => {
-        setModoLista(lista);
-        try {
-            localStorage.setItem(CHAVE_DO_MODO, lista ? "lista" : "deck");
-        } catch {
-            // Armazenamento bloqueado: a preferência vale só nesta sessão.
-        }
-    };
-
     const trocarFiltro = (chave: string, valor: string | null) => {
         const novos = new URLSearchParams(params);
         if (valor) novos.set(chave, valor);
@@ -335,25 +314,29 @@ export default function RadarPage() {
     const dados = fila.data;
     const temFiltro = !!prioridade || !!sinal || incluirPuladas;
 
+    // CABEÇALHO: SÓ NO CELULAR (`lg:hidden`), desde 13/12/2026.
+    //
+    // No celular ele é necessário: `/radar` é rota de tela cheia, o header e a barra inferior do
+    // app se escondem, e sem esta faixa não há como sair nem saber em que ponto da fila se está.
+    //
+    // No desktop era uma faixa atravessando a tela para dizer "1 de 12" — e a barra lateral já
+    // mostra a fila inteira em números, com mais informação e sem roubar altura do cartão. A
+    // posição na fila foi para lá, embaixo de "Gerar mais agora"; o Desfazer também, no mesmo
+    // lugar onde ficam as outras ações da sessão. Os dois não se duplicam em tela nenhuma: este
+    // bloco é `lg:hidden` e a coluna é `hidden lg:flex`.
     const cabecalho = (
-        <header className="relative z-10 flex items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        <header className="relative z-10 flex items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 lg:hidden">
             {/* O cabeçalho do deck é uma das superfícies que usam o degradê (como acento, translúcido). */}
             <div className="absolute inset-0 -z-10 bg-radar-soft" aria-hidden="true" />
 
-            {/* SAIR DO RADAR — só no celular (`lg:hidden`), e isso foi verificado, não suposto.
-                No celular `/radar` é rota de tela cheia (`FULLSCREEN_ROUTE_PATTERNS`): o header e a
-                barra inferior se escondem, e sem este X não há como sair da tela.
-                No desktop é o contrário: a barra lateral do sistema (`AppSidebar`, `hidden lg:flex`)
-                é renderizada pelo `AppLayout` em TODA rota, inclusive nesta, e nos DOIS modos do
-                Radar — deck e lista são os dois retornos desta mesma página, dentro do mesmo
-                `<main>`, e nenhum deles cobre a tela (o deck é `flex h-dvh`, não `fixed inset-0`).
-                Então Início, OS e Pátio estão ali ao lado o tempo todo, e o X virava um botão de
-                fechar modal numa tela que não é modal — e nem na borda: colado na coluna de
-                filtros, no meio da tela. */}
+            {/* SAIR DO RADAR. `/radar` é rota de tela cheia no celular
+                (`FULLSCREEN_ROUTE_PATTERNS`): o header e a barra inferior do app se escondem, e sem
+                este X não há como sair. No desktop a barra lateral do sistema está ao lado o tempo
+                todo — por isso o cabeçalho inteiro é `lg:hidden` e este botão não precisa repetir. */}
             <Button
                 color="tertiary"
                 size="lg"
-                className="min-h-11 min-w-11 lg:hidden"
+                className="min-h-11 min-w-11"
                 iconLeading={XClose}
                 aria-label="Sair do Radar"
                 onClick={() => navigate("/")}
@@ -380,10 +363,6 @@ export default function RadarPage() {
                 </Button>
             )}
 
-            <Button color="tertiary" size="sm" className="min-h-11" iconLeading={modoLista ? Rows01 : List} onClick={() => trocarModo(!modoLista)}>
-                {modoLista ? "Deck" : "Lista"}
-            </Button>
-
             {/* ── Marca de "dá para deslizar", só no celular ──────────────────────────────
                 O deck ocupa a tela inteira e não tem borda nem barra de rolagem (o encaixe esconde),
                 então nada na tela diz que existe um próximo cartão. Quem nunca viu fica olhando o
@@ -396,7 +375,7 @@ export default function RadarPage() {
 
                 `pointer-events-none` porque isto fica POR CIMA da área de rolagem: sem isso o dedo
                 que começasse o gesto em cima da alça não arrastaria nada. */}
-            {!modoLista && cartoes.length > 1 && (
+            {cartoes.length > 1 && (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-6 flex flex-col items-center gap-0.5 lg:hidden">
                     <span className="h-1 w-10 rounded-full bg-radar opacity-70" />
                     {ativo === 0 && (
@@ -526,46 +505,6 @@ export default function RadarPage() {
         </>
     );
 
-    // ── Modo lista ─────────────────────────────────────────────────────────
-    if (modoLista) {
-        return (
-            <div className="flex min-h-dvh flex-col gap-4 bg-page pb-8">
-                {cabecalho}
-                {banners}
-
-                <div className="flex flex-col gap-4 px-4 lg:px-8">
-                    <header className="flex flex-col gap-1">
-                        <h1 className="text-display-xs font-semibold text-primary">
-                            <span className="text-radar">Radar</span>
-                        </h1>
-                        <p className="text-md text-tertiary">{RADAR_TEXTS.subtitulo}</p>
-                    </header>
-
-                    <Filtros prioridade={prioridade} sinal={sinal} onTrocar={trocarFiltro} />
-
-                    {cartoes.length === 0 ? (
-                        vazio
-                    ) : (
-                        <RadarListMode
-                            cartoes={cartoes}
-                            enviandoId={match.isPending ? (matchDe?.id ?? null) : null}
-                            sucessoPorId={sucessoPorId}
-                            onMatch={setMatchDe}
-                            onPular={(c) => pular.mutate(c.id)}
-                            onAdiar={setAdiarDe}
-                            onNaoSeAplica={setNaoSeAplicaDe}
-                            onVerVeiculo={verVeiculo}
-                            onAbrirOs={abrirOs}
-                            onAbrirFoco={setFocoDe}
-                        />
-                    )}
-                </div>
-
-                {sheets}
-            </div>
-        );
-    }
-
     // ── Deck ───────────────────────────────────────────────────────────────
     return (
         <div className="flex h-dvh overflow-hidden bg-primary">
@@ -609,12 +548,39 @@ export default function RadarPage() {
                     </Button>
                 )}
 
-                {/* "Ver como lista" SAIU DAQUI em 13/12/2026, e não por capricho de arrumação.
-                    Havia dois controles para a mesma coisa no desktop: este e o do cabeçalho. E
-                    eram DESIGUAIS — o do cabeçalho alterna nos dois sentidos e existe nos dois
-                    modos; este só ia para a lista, e sumia junto com a barra lateral assim que
-                    você chegava lá. Quem clicasse aqui procuraria o caminho de volta no mesmo
-                    lugar e não acharia. Ficou o do cabeçalho, que é o único que serve sempre. */}
+                {/* POSIÇÃO NA FILA — veio do cabeçalho, que agora é só do celular (13/12/2026).
+                    Fica embaixo de "Gerar mais agora" de propósito: logo acima estão os totais do
+                    dia, e isto responde outra pergunta ("em que ponto eu estou"), que só muda
+                    enquanto se desliza. Junto com os totais viraria mais uma linha de `dl` e se
+                    perderia entre elas. */}
+                {cartoes.length > 0 && (
+                    <p className="text-center text-sm font-semibold text-primary">
+                        {Math.min(ativo + 1, cartoes.length)} de {dados.totalHoje}
+                        {incluirPuladas && <span className="block text-xs font-normal text-tertiary">das que você pulou</span>}
+                    </p>
+                )}
+
+                {/* DESFAZER também veio do cabeçalho. Só aparece depois de pular, adiar ou marcar
+                    "não se aplica" — é o que torna essas decisões baratas de tomar. Sem ele aqui,
+                    no desktop a última ação ficaria sem volta. */}
+                {desfazer.current && (
+                    <Button
+                        color="secondary"
+                        size="sm"
+                        className="min-h-11"
+                        iconLeading={RefreshCw01}
+                        isLoading={desfazerUltima.isPending}
+                        onClick={() => desfazer.current && desfazerUltima.mutate(desfazer.current)}
+                    >
+                        Desfazer
+                    </Button>
+                )}
+
+                {/* O MODO LISTA SAIU INTEIRO em 13/12/2026, a pedido do Sidney. O único jeito de
+                    entrar nele era o botão "Lista" do cabeçalho; tirado o botão, o modo virava
+                    código que ninguém alcança. Deixar o componente e o ramo no lugar seria pior
+                    que apagar: quem lesse o arquivo acharia que o Radar tem duas vistas.
+                    `radar-list-mode.tsx` foi junto. Está no git, se um dia voltar. */}
                 <div className="mt-auto flex flex-col gap-2">
                     <Button color="link-gray" size="sm" iconLeading={HelpCircle} onClick={() => setAtalhosAbertos(true)}>
                         Atalhos do teclado

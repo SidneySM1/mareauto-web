@@ -13,8 +13,13 @@
 //
 // 2. CHIPS E TARJAS VÃO PARA AS LATERAIS. É o que devolve a altura para a descrição. Em telas
 //    largas eles ficam em duas colunas flanqueando o cartão (evidências à esquerda, situação e
-//    serviços sugeridos à direita). Em 390 px não existe lateral: viram uma faixa abaixo do
-//    cartão, que é o único lugar honesto.
+//    serviços sugeridos à direita). Em 390 px não existe lateral: vão para baixo do cartão.
+//
+//    E lá as duas laterais se comportam DIFERENTE, de propósito. "Por que apareceu" é uma fila de
+//    chips curtos e iguais: vira faixa que rola de lado, e caber mais de um na largura ajuda.
+//    "Situação" não é lista de iguais — é um selo seguido de um bloco de serviços com nome e
+//    preço. Lado a lado, o bloco ficava espremido num pedaço da largura e metade dele fora da
+//    tela, com o nome do serviço cortado. Empilhado (13/12/2026), cada parte usa a largura toda.
 //
 // 3. O MATCH FECHA O FOCO ANTES DE ABRIR A PRÉVIA. Duas camadas de modal empilhadas no celular
 //    deixam o usuário sem saber o que o "voltar" fecha.
@@ -26,6 +31,7 @@ import { EvidenceChip } from "@/components/features/radar/evidence-chip";
 import { RadarCard, Selo, SeloDeContato } from "@/components/features/radar/radar-card";
 import type { CartaoDoRadar } from "@/lib/api/radar";
 import { RADAR_TEXTS } from "@/lib/labels/radar";
+import { cx } from "@/utils/cx";
 import { formatMoney } from "@/utils/money";
 
 export interface RadarFocusModalProps {
@@ -119,7 +125,7 @@ export function RadarFocusModal({
                         </div>
 
                         {/* ── Lateral direita: situação e o que oferecer ── */}
-                        <Rail titulo="Situação" vazio={!temSituacao}>
+                        <Rail titulo="Situação" vazio={!temSituacao} empilhado>
                             <SeloDeContato cartao={cartao} />
                             {cartao.iaFallback && <Selo icone={Clock} texto={RADAR_TEXTS.chipAutomatico} />}
 
@@ -149,7 +155,7 @@ export function RadarFocusModal({
  * horizontal rolável embaixo dele — em 390 px não existe "ao lado", e empilhar na vertical
  * empurraria o cartão para fora da tela.
  */
-function Rail({ titulo, vazio, children }: { titulo: string; vazio: boolean; children: ReactNode }) {
+function Rail({ titulo, vazio, empilhado, children }: { titulo: string; vazio: boolean; empilhado?: boolean; children: ReactNode }) {
     if (vazio) return null;
 
     return (
@@ -158,7 +164,14 @@ function Rail({ titulo, vazio, children }: { titulo: string; vazio: boolean; chi
                 a lateral fica sobre o overlay escuro do modal, então no desktop o título virava cinza
                 sobre quase-preto. Texto fora de superfície preenchida, neste modal, é sempre claro. */}
             <p className="text-xs font-semibold tracking-wide text-white uppercase">{titulo}</p>
-            <div className="scrollbar-hide! flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:flex-wrap lg:items-start lg:overflow-visible">{children}</div>
+            <div
+                className={cx(
+                    "flex gap-2 lg:flex-col lg:flex-wrap lg:items-start lg:overflow-visible",
+                    empilhado ? "flex-col items-start" : "scrollbar-hide! overflow-x-auto pb-1",
+                )}
+            >
+                {children}
+            </div>
         </aside>
     );
 }
