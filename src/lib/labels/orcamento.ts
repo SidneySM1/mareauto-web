@@ -182,3 +182,31 @@ export function validadeLabel(validoAte: string | null | undefined, agora: Date 
     const curta = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
     return data.getTime() < agora.getTime() ? `venceu em ${curta}` : `vale até ${curta}`;
 }
+
+/**
+ * O rótulo do campo de documento na gaveta de "Enviar orçamento" — ou `null` quando não se
+ * pergunta. É a decisão inteira, numa função, porque a gaveta é um `BottomSheet` e não renderiza
+ * sem DOM: testar a regra pelo HTML seria testá-la em lugar nenhum.
+ *
+ * Pedido do dono em 13/12/2026: "solicite cpf do cliente ou cnpj se for empresa, opcional, se não
+ * tiver, segue sem".
+ *
+ * As três regras:
+ * - quem JÁ TEM documento não é perguntado de novo — campo que pede o que o sistema já sabe é
+ *   campo que se aprende a ignorar;
+ * - empresa é CNPJ, pessoa física é CPF. Pedir "CPF" a uma transportadora faz o recepcionista
+ *   desconfiar da tela inteira;
+ * - no pedido de autorização do item novo (round) não se pergunta: o carro já está na oficina e o
+ *   cadastro foi feito na entrada.
+ *
+ * `temDocumento` ausente (servidor mais antigo que o front) PERGUNTA: a mais custa um campo em
+ * branco; a menos perde o dado, porque este é o único momento em que a recepção está com o cliente
+ * na frente.
+ */
+export function rotuloDoDocumento(
+    cliente: { tipo?: string | null; temDocumento?: boolean } | null | undefined,
+    modo: "orcamento" | "round" = "orcamento",
+): string | null {
+    if (modo === "round" || !cliente || cliente.temDocumento === true) return null;
+    return cliente.tipo === "Company" ? "CNPJ do cliente (opcional)" : "CPF do cliente (opcional)";
+}

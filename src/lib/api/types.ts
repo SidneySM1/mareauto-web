@@ -191,6 +191,12 @@ export interface ClienteResumo {
     tipo: CustomerType;
     /** Nível do cliente, embutido (API §25). Ausente/`null` = sem selo ou módulo desligado. */
     selo?: SeloDeNivel | null;
+    /**
+     * O cliente já tem CPF ou CNPJ no cadastro. É um SIM/NÃO, e não o documento: quem pergunta é
+     * a gaveta de "Enviar orçamento", que só precisa saber se deve PEDIR. O número em si não vem,
+     * porque nenhuma tela que recebe este resumo o mostra.
+     */
+    temDocumento?: boolean;
 }
 
 export interface VeiculoResumo {

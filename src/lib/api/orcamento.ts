@@ -266,6 +266,12 @@ export interface EnviarInput {
     destinatario?: { telefone?: string | null; contatoId?: string | null };
     mensagem?: string | null;
     rowVersion?: number | null;
+    /**
+     * CPF (ou CNPJ, se for empresa) digitado na hora do envio. OPCIONAL — sem ele o orçamento sai
+     * igual. Só é gravado quando o cliente ainda não tem documento: a gaveta só pergunta a quem
+     * não tem, e um envio às pressas não sobrescreve cadastro existente.
+     */
+    documentoDoCliente?: string | null;
 }
 
 export interface DecisaoItemInput {

@@ -9,13 +9,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Send01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
 import { BottomSheet } from "@/components/shared/bottom-sheet";
 import { ChipGroup } from "@/components/shared/chip-group";
 import { MessagePreview } from "@/components/shared/message-preview";
 import { PhoneInput } from "@/components/shared/phone-input";
 import type { EnviarInput } from "@/lib/api/orcamento";
 import type { ClienteResumo } from "@/lib/api/types";
-import { VALIDADES_SUGERIDAS } from "@/lib/labels/orcamento";
+import { VALIDADES_SUGERIDAS, rotuloDoDocumento } from "@/lib/labels/orcamento";
+import { documentError, maskDocument } from "@/utils/document";
 import { formatPhone } from "@/utils/phone";
 
 export interface SendSheetProps {
@@ -64,6 +66,15 @@ export function SendSheet({
     const [telefone, setTelefone] = useState("");
     const [validade, setValidade] = useState(String(validadePadraoDias));
     const [mensagem, setMensagem] = useState(padrao);
+    const [documento, setDocumento] = useState("");
+
+    // A regra inteira mora em `rotuloDoDocumento` porque esta gaveta é um `BottomSheet` e não
+    // renderiza sem DOM: a decisão aqui dentro não teria onde ser testada.
+    const ehEmpresa = cliente?.tipo === "Company";
+    const rotuloDoCampo = rotuloDoDocumento(cliente, modo);
+    // O erro aparece enquanto se digita, e some sozinho quando o número fecha. Vazio nunca é erro:
+    // o campo é opcional.
+    const erroDoDocumento = documentError(documento);
 
     // Reabrir a folha recomeça do padrão: a conversa anterior não vale para o envio de agora.
     useEffect(() => {
@@ -71,6 +82,7 @@ export function SendSheet({
         setMensagem(padrao);
         setTelefone("");
         setValidade(String(validadePadraoDias));
+        setDocumento("");
     }, [open, padrao, validadePadraoDias]);
 
     const destinoCadastrado = cliente?.telefone ?? cliente?.telefoneMascarado ?? null;
@@ -80,6 +92,9 @@ export function SendSheet({
             validadeDias: ehRound ? undefined : Number(validade) || validadePadraoDias,
             destinatario: telefone.trim() ? { telefone: telefone.replace(/\D/g, "") } : undefined,
             mensagem: mensagem.trim() === padrao.trim() ? undefined : mensagem.trim(),
+            // Em branco não vai: o campo é opcional e o servidor não deve receber string vazia
+            // para decidir que não há documento.
+            documentoDoCliente: documento.replace(/\D/g, "") || undefined,
         });
     }
 
@@ -100,14 +115,7 @@ export function SendSheet({
                     <Button color="secondary" size="lg" isDisabled={isSending} onClick={onClose} className="sm:order-1">
                         Cancelar
                     </Button>
-                    <Button
-                        size="lg"
-                        iconLeading={Send01}
-                        isLoading={isSending}
-                        showTextWhileLoading
-                        onClick={enviar}
-                        className="sm:order-2"
-                    >
+                    <Button size="lg" iconLeading={Send01} isLoading={isSending} showTextWhileLoading onClick={enviar} className="sm:order-2">
                         Enviar {moeda(total)}
                     </Button>
                 </div>
@@ -133,10 +141,28 @@ export function SendSheet({
                             onChange={(id) => setValidade(id ?? String(validadePadraoDias))}
                             allowEmpty={false}
                         />
-                        <p className="text-xs text-tertiary">
-                            Depois disso o orçamento vence e a oficina é avisada para renovar ou refazer.
-                        </p>
+                        <p className="text-xs text-tertiary">Depois disso o orçamento vence e a oficina é avisada para renovar ou refazer.</p>
                     </div>
+                )}
+
+                {/* CPF/CNPJ na hora do envio (pedido do dono, 13/12/2026).
+                    OPCIONAL, e a dica diz isso com todas as letras — a recepção costuma estar com
+                    o cliente na frente e nem sempre o documento está à mão. Sem ele o orçamento
+                    sai igual; com ele o PDF deixa de ser um resumo e vira a peça que o cliente
+                    leva ao seguro ou à frota.
+                    Só aparece para quem NÃO tem documento no cadastro: perguntar de novo a quem já
+                    informou é pedir à recepção que digite o que o sistema já sabe. */}
+                {rotuloDoCampo !== null && (
+                    <Input
+                        label={rotuloDoCampo}
+                        value={documento}
+                        onChange={(valor) => setDocumento(maskDocument(valor, ehEmpresa ? "cnpj" : "cpf"))}
+                        placeholder={ehEmpresa ? "00.000.000/0000-00" : "000.000.000-00"}
+                        inputMode="numeric"
+                        isInvalid={erroDoDocumento !== null}
+                        hint={erroDoDocumento ?? "Entra no cadastro e no PDF do orçamento. Sem ele o envio segue normalmente."}
+                        isDisabled={isSending}
+                    />
                 )}
 
                 <MessagePreview
