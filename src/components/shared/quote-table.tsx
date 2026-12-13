@@ -76,7 +76,7 @@ export function QuoteTable({
                     {temVariosRounds && (
                         <header className="flex flex-wrap items-center justify-between gap-2">
                             <h3 className="text-sm font-semibold text-primary">
-                                {round === 1 ? "Orçamento original" : `Serviço adicional (round ${round})`}
+                                {round === 1 ? "Orçamento original" : `Serviço adicional (${round}ª rodada)`}
                             </h3>
                             <span className="text-xs text-tertiary">
                                 {round > roundAtual

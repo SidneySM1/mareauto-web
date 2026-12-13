@@ -445,7 +445,7 @@ function ItemDoServico({ item, minutos, isSaving, podeApontar, podePedirPeca, on
                         {item.descricao}
                     </p>
                     <p className="text-xs text-tertiary">
-                        {item.round > 1 ? `Adicional (round ${item.round}) · ` : ""}
+                        {item.round > 1 ? `Adicional (${item.round}ª rodada) · ` : ""}
                         {item.minutosEstimados ? `previsto ${duracaoLabel(item.minutosEstimados)}` : "sem previsão"}
                         {minutos > 0 ? ` · apontado ${duracaoLabel(minutos)}` : ""}
                         {item.motivoBloqueio ? ` · ${BLOCK_REASON_LABELS[item.motivoBloqueio] ?? item.motivoBloqueio}` : ""}

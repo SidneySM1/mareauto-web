@@ -321,7 +321,7 @@ export function EditorDeOrcamento({ osId, compact }: EditorDeOrcamentoProps) {
                     <div className="flex flex-wrap items-center gap-2">
                         <Badge color={QUOTE_STATUS_COLORS[quote.status]}>{quote.statusRotulo}</Badge>
                         {quote.estimativa && <Badge color="blue">Estimativa</Badge>}
-                        {quote.round > 1 && <Badge color="purple">Round {quote.round}</Badge>}
+                        {quote.round > 1 && <Badge color="purple">{quote.round}ª rodada</Badge>}
                         {validadeLabel(quote.validoAte) && <span className="text-sm text-tertiary">{validadeLabel(quote.validoAte)}</span>}
                         {esperando && quote.status === "Sent" && (
                             <span className="flex items-center gap-1 text-sm text-warning-primary">
@@ -435,7 +435,7 @@ export function EditorDeOrcamento({ osId, compact }: EditorDeOrcamentoProps) {
                         <>
                             {dados.temRoundPendente && pendentesDoCliente.length > 0 && (
                                 <Button size="lg" color="secondary" iconLeading={Send01} onClick={() => setSheetEnvio("round")}>
-                                    Enviar round
+                                    Pedir autorização
                                 </Button>
                             )}
                             {can("orcamento.aprovar_manual") && pendentesDoCliente.length > 0 && (
