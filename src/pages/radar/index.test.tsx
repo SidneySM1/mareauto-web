@@ -19,6 +19,7 @@ import { RadarSidePanel } from "@/components/features/radar/radar-side-panel";
 import { ReelsDeck } from "@/components/features/radar/reels-deck";
 import type { CartaoDoRadar, DetalheDoRadar, FilaDoRadar } from "@/lib/api/radar";
 import { radarKeys } from "@/lib/api/radar";
+import { RADAR_COMO_FUNCIONA } from "@/lib/labels/radar";
 import { AuthProvider } from "@/lib/auth";
 import RadarPage from "@/pages/radar/index";
 
@@ -322,37 +323,36 @@ describe("RadarCard", () => {
         expect(html).toContain("Pular");
     });
 
-    it("Pular e Match têm a MESMA altura e larguras diferentes", () => {
-        // Pedido do dono em 07/12/2026: o Match tinha 64 px contra 56 do Pular e a dupla parecia
-        // desalinhada. Mesma altura, largura diferente — a hierarquia fica na LARGURA (`flex-[1.4]`
-        // contra `flex-1`), no degradê do Radar e no brilho, não na altura.
+    it("as três ações são colunas iguais, e a hierarquia fica na cor", () => {
+        // 07/12/2026: o Match tinha 64 px contra 56 do Pular, e a hierarquia morava na LARGURA
+        // (`flex-[1.4]` contra `flex-1`).
+        // 13/12/2026, a pedido do dono: a barra parecia desalinhada — três larguras e três formas
+        // na mesma linha, mais um "⋮" estreito sem rótulo na ponta. Passou para o idioma da
+        // `BottomTabBar`: ícone em cima, rótulo pequeno embaixo, colunas de MESMA largura.
+        //
+        // A hierarquia não sumiu, mudou de veículo: o Match é o único PREENCHIDO, com o degradê do
+        // Radar e o brilho. E coluna igual não o torna mais fácil de errar, porque ele abre a
+        // prévia — nada sai sem alguém ler.
         const html = render(<RadarCard cartao={cartao} />);
+
+        // Grade e não flex: largura igual por construção, então "Registrar contato" não empurra os
+        // vizinhos como empurrava antes — ele quebra dentro da própria coluna.
+        expect(html).toContain("grid grid-cols-3");
+        expect(html).not.toContain("flex-[1.4]");
+
         const classes = [...html.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
+        const colunas = classes.filter((c) => c.includes("text-[11px]") && c.includes("min-h-14"));
 
-        // `flex-1` sozinho também casa com o `<div>` do corpo do card: o que identifica o botão é o
-        // par flex-1 + min-h.
-        const pular = classes.find((c) => c.includes("flex-1") && c.includes("min-h-1"));
-        const match = classes.find((c) => c.includes("flex-[1.4]"));
+        // As TRÊS: Pular, Match e Mais. Antes o menu era o único sem rótulo e com outra altura.
+        expect(colunas).toHaveLength(3);
 
-        expect(pular).toContain("min-h-14");
-        expect(match).toContain("min-h-14");
-        // E o Match continua mais largo e com o degradê.
-        expect(match).toContain("bg-radar");
-        expect(html).not.toContain("min-h-16");
+        // O rótulo do menu existe: um "⋮" sem palavra não diz que há mais ações.
+        expect(html).toContain("Mais");
 
-        // `min-h` igual não basta para a altura ficar igual SEMPRE: quando o cliente não tem
-        // WhatsApp o rótulo vira "Registrar contato", que em tela de celular quebra em duas linhas
-        // e levanta só o Match. O `h-max` do botão base ignora o `items-stretch` do rodapé, então o
-        // `h-auto!` é o que devolve o controle da altura à linha — medido em 326 px (o cartão
-        // dentro de uma tela de 390): 64/64/64 contra 56/64/56 sem ele.
-        expect(pular).toContain("h-auto!");
-        expect(match).toContain("h-auto!");
-
-        // E `min-w-0` nos dois é o que deixa a linha ENCOLHER. Sem isso o rótulo longo empurra a
-        // largura do botão e a linha estoura o cartão a 390 px — era o que acontecia ao somar o
-        // menu de 44 px à dupla, que antes cabia por 10 px.
-        expect(pular).toContain("min-w-0");
-        expect(match).toContain("min-w-0");
+        // Só o Match é preenchido.
+        const match = classes.find((c) => c.includes("bg-radar") && c.includes("text-[11px]"));
+        expect(match).toBeDefined();
+        expect(match).toContain("glow-radar");
     });
 
     it("o rodapé é UMA linha: as ações menos usadas ficam no menu", () => {
@@ -515,5 +515,46 @@ describe("painel lateral", () => {
         const html = render(<RadarSidePanel cartao={cartao} detalhe={null} carregando={false} />);
 
         expect(html).toContain("Sem plano calculado");
+    });
+});
+
+// O cabeçalho do Radar é só do celular (`lg:hidden`), e ali o X ficava sozinho à esquerda com a
+// direita vazia: o contador do meio é `flex-1` entre um botão e o nada, então não ficava centrado.
+//
+// Mas o motivo de o botão ser INFO, e não um espaçador, é outro: a tela não se explica. O Radar é
+// um baralho de tela cheia sem menu, sem título e sem texto de apoio, e no celular nem o cabeçalho
+// do app aparece. No desktop havia "Atalhos do teclado" na coluna lateral — que no celular não
+// existe, e nem faria sentido. Agora os dois abrem a MESMA gaveta.
+describe("como funciona o Radar", () => {
+    it("o cabeçalho do celular tem o botão de info, e ele abre a mesma gaveta do desktop", () => {
+        const html = render(
+            <AuthProvider>
+                <RadarPage />
+            </AuthProvider>,
+            semearFila(),
+        );
+
+        const cabecalho = /<header[^>]*>/.exec(html)?.[0] ?? "";
+        expect(cabecalho).toContain("lg:hidden");
+        expect(html).toContain('aria-label="Como funciona o Radar"');
+    });
+
+    // O CORPO da gaveta não dá para afirmar aqui: o `BottomSheet` não renderiza nada fechado, e
+    // sem DOM não há como abri-lo. Então o teste afirma o que existe de verdade — o conteúdo —, e
+    // a ligação entre o botão e a gaveta fica no teste acima, pelo `aria-label`.
+    it("a explicação responde as três perguntas da primeira vez", () => {
+        expect(RADAR_COMO_FUNCIONA).toHaveLength(3);
+
+        for (const item of RADAR_COMO_FUNCIONA) {
+            expect(item.titulo.length).toBeGreaterThan(0);
+            // Curto de propósito: ninguém lê ajuda no pátio. Passar disso é sinal de que virou
+            // manual, e manual ninguém abre.
+            expect(item.texto.length).toBeLessThan(260);
+        }
+
+        const tudo = RADAR_COMO_FUNCIONA.map((i) => `${i.titulo} ${i.texto}`).join(" ");
+        expect(tudo).toContain("Match");
+        expect(tudo).toContain("histórico");
+        expect(tudo).toContain("ANTES de enviar");
     });
 });

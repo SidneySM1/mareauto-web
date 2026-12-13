@@ -14,8 +14,8 @@
 // 3. OS ALVOS DO RODAPÉ SÃO GRANDES (Pular 56 px, Match 64 px) e ficam LONGE um do outro: a ação
 //    que manda mensagem para um cliente não pode estar a um polegar de distância da que descarta.
 import { type FC, type MouseEvent as ReactMouseEvent, useEffect, useState } from "react";
-import { Calendar, Car01, Clock, Heart, SkipForward, XClose, Zap } from "@untitledui/icons";
-import { Button } from "@/components/base/buttons/button";
+import { Calendar, Car01, Clock, DotsHorizontal, Heart, SkipForward, XClose, Zap } from "@untitledui/icons";
+import { Button as AriaButton } from "react-aria-components";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { SelosDoCliente } from "@/components/features/niveis/selo-de-nivel";
 import { EvidenceChip } from "@/components/features/radar/evidence-chip";
@@ -81,6 +81,18 @@ function desde(iso: string | null | undefined) {
     const resto = meses % 12;
     return resto === 0 ? `há ${anos} ${anos === 1 ? "ano" : "anos"}` : `há ${anos}a ${resto}m`;
 }
+
+/**
+ * Uma coluna do rodapé de ações, no mesmo idioma da `BottomTabBar`: ícone em cima, rótulo pequeno
+ * embaixo, centralizado. Fica numa constante porque são três botões de tipos DIFERENTES — um
+ * `<button>`, outro `<button>` e o gatilho do menu, que é um `Button` do react-aria — e repetir a
+ * lista de classes em cada um é como as três alturas diferentes apareceram da última vez.
+ *
+ * `text-[11px]` é o mesmo da barra inferior, não um número escolhido aqui: é o tamanho que o app
+ * já usa para rótulo debaixo de ícone, e manter igual é o que faz a tela parecer do mesmo sistema.
+ */
+const COLUNA =
+    "flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-[11px] font-medium leading-tight outline-focus-ring transition focus-visible:outline-2";
 
 export function RadarCard({
     cartao,
@@ -335,50 +347,68 @@ export function RadarCard({
                         {sucesso}
                     </p>
                 ) : (
-                    // UMA linha: Pular · Match · "⋮". Antes eram duas, e a de baixo tinha três ações
-                    // de texto que competiam com o Match por atenção sem competir em importância.
+                    // RODAPÉ EM COLUNAS, no idioma da barra inferior do app (13/12/2026): ícone em
+                    // cima, rótulo pequeno embaixo, colunas de mesma largura. Antes eram botões com
+                    // o texto ao lado do ícone e larguras diferentes (`flex-1` contra `flex-[1.4]`),
+                    // mais um "⋮" estreito na ponta — três alturas e três formas na mesma linha, que
+                    // é o que fazia a barra parecer desalinhada.
                     //
-                    // MESMA ALTURA nos dois botões (o Match tinha 64 px contra 56 e a dupla parecia
-                    // desalinhada), e a LARGURA segue diferente — `flex-[1.4]` contra `flex-1`. A
-                    // hierarquia continua inteira: o Match é mais largo, tem o degradê do Radar e o
-                    // brilho. Errar o toque na ação que MANDA MENSAGEM ao cliente continua sendo mais
-                    // difícil que errar na que descarta, que era o ponto da diferença.
-                    <div className="flex items-stretch gap-2">
-                        <Button
-                            color="secondary"
-                            size="xl"
-                            className={cx("h-auto! min-w-0 flex-1", deck ? "min-h-14" : "min-h-11")}
-                            iconLeading={SkipForward}
+                    // A HIERARQUIA NÃO SE PERDEU, só mudou de veículo: o Match continua sendo o
+                    // único preenchido, com o degradê do Radar e o brilho. Era largura; agora é cor.
+                    // Isso importa porque é a ação que FALA COM O CLIENTE — e a coluna igual não a
+                    // torna mais fácil de errar, já que ela abre a prévia em vez de enviar.
+                    //
+                    // `grid-cols-3` e não `flex`: coluna de grade tem largura igual por construção,
+                    // então "Registrar contato" (17 caracteres) não empurra os vizinhos como
+                    // empurrava antes. Ele quebra em duas linhas dentro da própria coluna.
+                    <div className="grid grid-cols-3 items-stretch gap-1">
+                        <button
+                            type="button"
                             onClick={onPular}
-                            isDisabled={enviando}
-                        >
-                            Pular
-                        </Button>
-
-                        {/* O botão que fala com o cliente: degradê do Radar + brilho, e o mais largo. */}
-                        <Button
-                            size="xl"
+                            disabled={enviando}
                             className={cx(
-                                "h-auto! min-w-0 flex-[1.4] leading-tight whitespace-normal! text-white",
-                                deck ? "min-h-14 glow-radar" : "min-h-11",
-                                cartao.enviavel ? "bg-radar" : "bg-brand-solid",
+                                COLUNA,
+                                "text-secondary hover:bg-primary_hover disabled:cursor-not-allowed disabled:opacity-50",
+                                deck ? "min-h-14" : "min-h-11",
                             )}
-                            iconLeading={Heart}
-                            onClick={onMatch}
-                            isLoading={enviando}
                         >
-                            {rotuloDoMatch}
-                        </Button>
+                            <SkipForward className="size-6 shrink-0" />
+                            <span>Pular</span>
+                        </button>
+
+                        {/* O botão que fala com o cliente: degradê do Radar + brilho. */}
+                        <button
+                            type="button"
+                            onClick={onMatch}
+                            disabled={enviando}
+                            className={cx(
+                                COLUNA,
+                                "text-white disabled:cursor-not-allowed disabled:opacity-70",
+                                cartao.enviavel ? "bg-radar" : "bg-brand-solid",
+                                deck ? "min-h-14 glow-radar" : "min-h-11",
+                            )}
+                        >
+                            <Heart className="size-6 shrink-0" />
+                            <span className="text-balance">{rotuloDoMatch}</span>
+                        </button>
 
                         {/* Adiar, Não se aplica e Ver veículo vivem aqui. São ações de MENOS
                             frequência que Pular e Match, e no deck elas eram a segunda linha do
                             rodapé — altura tirada da foto e da descrição, pelo que quase ninguém
-                            toca. O alvo do "⋮" tem a altura dos outros dois. */}
+                            toca. Agora é a terceira coluna, com rótulo: um "⋮" sem palavra não diz
+                            que existem mais ações, e era o único alvo da linha sem nome. */}
                         <Dropdown.Root>
-                            <Dropdown.DotsButton
+                            <AriaButton
                                 aria-label="Mais ações desta sugestão"
-                                className={cx("flex shrink-0 items-center justify-center rounded-lg px-3", deck ? "min-h-14" : "min-h-11")}
-                            />
+                                className={cx(
+                                    COLUNA,
+                                    "text-secondary hover:bg-primary_hover",
+                                    deck ? "min-h-14" : "min-h-11",
+                                )}
+                            >
+                                <DotsHorizontal className="size-6 shrink-0" />
+                                <span>Mais</span>
+                            </AriaButton>
                             <Dropdown.Popover className="w-min">
                                 <Dropdown.Menu
                                     onAction={(chave) => {

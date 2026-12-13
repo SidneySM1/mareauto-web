@@ -169,3 +169,37 @@ export const RADAR_SHORTCUTS: { keys: string; label: string }[] = [
     { keys: "E", label: "Focar a mensagem" },
     { keys: "Esc", label: "Fechar / sair" },
 ];
+
+/**
+ * O que o Radar faz, para quem abriu a tela e não sabe.
+ *
+ * Existe porque a tela é um baralho de tela cheia sem menu, sem título e sem texto de apoio — no
+ * celular ela nem tem o cabeçalho do app. Quem chega pela barra inferior vê uma foto de carro e
+ * dois botões, e nada diz de onde aquilo veio nem o que acontece ao tocar.
+ *
+ * No desktop isto convive com os atalhos de teclado na mesma gaveta; no celular, atalho de teclado
+ * não significa nada, e por isso a explicação vem primeiro e eles ficam escondidos por `lg:`.
+ *
+ * Texto curto de propósito: ninguém lê ajuda no pátio. São as três perguntas que a pessoa faz em
+ * voz alta na primeira vez.
+ */
+export const RADAR_COMO_FUNCIONA: { titulo: string; texto: string }[] = [
+    {
+        titulo: "De onde vem a sugestão",
+        texto:
+            "Do histórico da própria oficina: quilometragem estimada, tempo desde o último serviço, " +
+            "item que nunca foi registrado e recomendação que ficou para depois. Nada é inventado.",
+    },
+    {
+        titulo: "Match",
+        texto:
+            "Abre a mensagem pronta para você ler e ajustar ANTES de enviar. Nada sai sem alguém " +
+            "aprovar. Ao enviar, a oficina ganha um atendimento aberto para a recepção acompanhar.",
+    },
+    {
+        titulo: "Pular, adiar e não se aplica",
+        texto:
+            "Pular tira da fila de hoje. Adiar escolhe uma data. \"Não se aplica\" ensina o Radar a " +
+            "não sugerir aquilo de novo para este carro.",
+    },
+];

@@ -1,16 +1,3 @@
-// /radar · Radar · Dono, Gerente, Recepção, Comercial, Mecânico, Auxiliar (TELAS §3.11 e §5; API §14).
-//
-// É A TELA DESTAQUE DO SISTEMA. O que ela precisa entregar, em ordem de importância:
-//
-//   1. UMA SUGESTÃO POR TELA, no gesto que todo mundo conhece. No celular ela é tela cheia (a barra
-//      inferior do app já se esconde em `/radar`, pela lista de rotas de tela cheia da fundação).
-//   2. DECIDIR EM UM TOQUE. Pular e Match são alvos grandes e distantes um do outro; adiar, "não se
-//      aplica" e "ver veículo" ficam numa linha menor, porque são menos frequentes.
-//   3. NUNCA MANDAR MENSAGEM SEM ALGUÉM LER. O Match abre a prévia editável; o envio é o último passo.
-//   4. NUNCA FICAR EM BRANCO. Carregando, primeira vez, fila esgotada, erro, IA fora do ar, WhatsApp
-//      desconectado e offline têm cada um o seu estado — nenhum deles é uma tela vazia.
-//
-// O degradê do Radar entra como ACENTO: cabeçalho do deck, headline do cartão, botão de Match e
 // borda do cartão em foco. O corpo fica em tokens semânticos, porque isto é lido no sol do pátio.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +23,7 @@ import type { RadarPriority } from "@/lib/api/types";
 import { RADAR_PRIORITIES } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { radarPriorityLabel } from "@/lib/labels/base";
-import { RADAR_SHORTCUTS, RADAR_SIGNAL_CODES, RADAR_SNOOZE_DAYS, RADAR_TEXTS, type RadarTone, radarSignalLabel, radarSnoozeLabel } from "@/lib/labels/radar";
+import { RADAR_COMO_FUNCIONA, RADAR_SHORTCUTS, RADAR_SIGNAL_CODES, RADAR_SNOOZE_DAYS, RADAR_TEXTS, type RadarTone, radarSignalLabel, radarSnoozeLabel } from "@/lib/labels/radar";
 import { notify } from "@/lib/notify";
 import { cx } from "@/utils/cx";
 
@@ -363,6 +350,26 @@ export default function RadarPage() {
                 </Button>
             )}
 
+            {/* INFO, só no celular — o cabeçalho inteiro já é `lg:hidden`, então não precisa repetir.
+                Duas razões, e a segunda é a que importa:
+
+                1. EQUILÍBRIO. Com o X à esquerda e nada à direita, o contador do meio não fica
+                   centrado de verdade: ele é `flex-1` entre um botão e o vazio.
+                2. A TELA NÃO SE EXPLICA. O Radar é um baralho de tela cheia sem menu, sem título e
+                   sem texto de apoio; no celular nem o cabeçalho do app aparece. Quem chega pela
+                   barra inferior vê uma foto e dois botões. No desktop havia "Atalhos do teclado"
+                   na coluna lateral — que no celular não existe, e nem faria sentido.
+
+                Abre a MESMA gaveta do desktop: explicação primeiro, atalhos escondidos por `lg:`. */}
+            <Button
+                color="tertiary"
+                size="lg"
+                className="min-h-11 min-w-11"
+                iconLeading={HelpCircle}
+                aria-label="Como funciona o Radar"
+                onClick={() => setAtalhosAbertos(true)}
+            />
+
             {/* ── Marca de "dá para deslizar", só no celular ──────────────────────────────
                 O deck ocupa a tela inteira e não tem borda nem barra de rolagem (o encaixe esconde),
                 então nada na tela diz que existe um próximo cartão. Quem nunca viu fica olhando o
@@ -488,19 +495,40 @@ export default function RadarPage() {
                 </BottomSheet>
             )}
 
-            <BottomSheet open={atalhosAbertos} onClose={() => setAtalhosAbertos(false)} title="Atalhos do Radar">
-                <dl className="flex flex-col gap-2 pb-4">
-                    {RADAR_SHORTCUTS.map((atalho) => (
-                        <div key={atalho.keys} className="flex items-center justify-between gap-4">
-                            <dt className="text-sm text-secondary">{atalho.label}</dt>
-                            <dd>
-                                <kbd className="rounded-md bg-secondary px-2 py-1 font-mono text-xs text-tertiary ring-1 ring-secondary ring-inset">
-                                    {atalho.keys}
-                                </kbd>
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+            {/* UMA gaveta para os dois tamanhos, e não duas. O celular abre pelo "i" do cabeçalho; o
+                desktop, pelo botão da coluna lateral. Duplicar daria dois textos para manter em dia,
+                e o que a pessoa precisa saber é o mesmo nos dois.
+
+                A ordem é deliberada: a EXPLICAÇÃO vem primeiro porque serve em qualquer tamanho, e
+                os atalhos ficam por último e escondidos por `lg:` — num celular, "Enter / M" não
+                significa nada e só empurraria o texto útil para baixo da dobra. */}
+            <BottomSheet open={atalhosAbertos} onClose={() => setAtalhosAbertos(false)} title="Como funciona o Radar">
+                <div className="flex flex-col gap-4 pb-4">
+                    <dl className="flex flex-col gap-3">
+                        {RADAR_COMO_FUNCIONA.map((item) => (
+                            <div key={item.titulo} className="flex flex-col gap-0.5">
+                                <dt className="text-sm font-semibold text-primary">{item.titulo}</dt>
+                                <dd className="text-sm text-tertiary">{item.texto}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    <div className="hidden flex-col gap-2 border-t border-secondary pt-4 lg:flex">
+                        <p className="text-sm font-semibold text-primary">Atalhos do teclado</p>
+                        <dl className="flex flex-col gap-2">
+                            {RADAR_SHORTCUTS.map((atalho) => (
+                                <div key={atalho.keys} className="flex items-center justify-between gap-4">
+                                    <dt className="text-sm text-secondary">{atalho.label}</dt>
+                                    <dd>
+                                        <kbd className="rounded-md bg-secondary px-2 py-1 font-mono text-xs text-tertiary ring-1 ring-secondary ring-inset">
+                                            {atalho.keys}
+                                        </kbd>
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </div>
+                </div>
             </BottomSheet>
         </>
     );
@@ -595,7 +623,7 @@ export default function RadarPage() {
                     `radar-list-mode.tsx` foi junto. Está no git, se um dia voltar. */}
                 <div className="mt-auto flex flex-col gap-2">
                     <Button color="link-gray" size="sm" iconLeading={HelpCircle} onClick={() => setAtalhosAbertos(true)}>
-                        Atalhos do teclado
+                        Como funciona
                     </Button>
                 </div>
             </aside>
