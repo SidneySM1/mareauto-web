@@ -2,8 +2,8 @@
 // de `@media print`, A4 e do botão "Imprimir / Salvar PDF" (`window.print()`).
 // Conteúdo: oficina, OS, cliente, veículo, km, queixa, check-in (checklist, avarias, pertences, fotos
 // em miniatura), orçamento, termo e aceites com hash curto, garantias, pagamentos e nota fiscal.
-import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useParams } from "react-router";
 import { AcceptanceSummary } from "@/components/shared/acceptance-summary";
 import { DamageMap } from "@/components/shared/damage-map";
 import { ErrorState } from "@/components/shared/error-state";
@@ -14,14 +14,7 @@ import { osApi, osKeys } from "@/lib/api/os";
 import { useAuth } from "@/lib/auth";
 import { SERVICE_ORDER_ORIGIN_LABELS, SERVICE_ORDER_STATUS_LABELS } from "@/lib/labels/base";
 import { URGENCY_LABELS } from "@/lib/labels/base";
-import {
-    FISCAL_DOCUMENT_TYPE_LABELS,
-    dataCurta,
-    dataHora,
-    fuelLevelLabel,
-    kmLabel,
-    moneyLabel,
-} from "@/lib/labels/os";
+import { FISCAL_DOCUMENT_TYPE_LABELS, dataCurta, dataHora, fuelLevelLabel, kmLabel, moneyLabel } from "@/lib/labels/os";
 import { useSettings } from "@/lib/settings";
 
 export default function OsImprimirPage() {
@@ -50,7 +43,9 @@ export default function OsImprimirPage() {
         );
 
     const { os, checkin, anexos, aceites, itens, garantias, pagamentos } = consulta.data;
-    const fotos = anexos.filter((a) => a.kind === "Photo" && (a.url || a.thumbnailUrl));
+    // `tipo`, não `kind` — ver `AnexoOs`. Com o nome errado este filtro nunca passou ninguém,
+    // e a impressão da OS saía sem foto alguma desde sempre.
+    const fotos = anexos.filter((a) => a.tipo === "Photo" && a.url);
     const aprovados = itens.filter((i) => i.aprovacao === "Approved");
     const recusados = itens.filter((i) => i.aprovacao === "Rejected" || i.aprovacao === "Deferred");
 
@@ -77,10 +72,7 @@ export default function OsImprimirPage() {
                     <Campo rotulo="Cliente" valor={os.cliente.nome} />
                     <Campo rotulo="Telefone" valor={os.cliente.telefone ?? os.cliente.telefoneMascarado ?? "—"} />
                     <Campo rotulo="Origem" valor={SERVICE_ORDER_ORIGIN_LABELS[os.origem]} />
-                    <Campo
-                        rotulo="Veículo"
-                        valor={`${os.veiculo.marca} ${os.veiculo.modelo}${os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}`}
-                    />
+                    <Campo rotulo="Veículo" valor={`${os.veiculo.marca} ${os.veiculo.modelo}${os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}`} />
                     <Campo rotulo="Cor" valor={os.veiculo.cor ?? "—"} />
                     <Campo rotulo="Km entrada" valor={kmLabel(os.kmEntrada ?? checkin?.km ?? null)} />
                     <Campo rotulo="Km saída" valor={kmLabel(os.kmSaida)} />
@@ -156,12 +148,7 @@ export default function OsImprimirPage() {
                     {fotos.length > 0 && (
                         <div className="mt-3 grid grid-cols-4 gap-2">
                             {fotos.slice(0, 8).map((foto) => (
-                                <img
-                                    key={foto.id}
-                                    src={foto.thumbnailUrl ?? foto.url ?? ""}
-                                    alt={foto.legenda ?? ""}
-                                    className="aspect-4/3 w-full rounded object-cover"
-                                />
+                                <img key={foto.id} src={foto.url ?? ""} alt={foto.legenda ?? ""} className="aspect-4/3 w-full rounded object-cover" />
                             ))}
                         </div>
                     )}

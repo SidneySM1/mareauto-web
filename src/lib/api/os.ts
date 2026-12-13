@@ -152,24 +152,38 @@ export interface ChecklistResultadoOs {
     anexoId: string | null;
 }
 
+/**
+ * Anexo da OS, EXATAMENTE como `AnexoDaOs` (API, `Endpoints/Os/Dtos.cs`) serializa.
+ *
+ * Esta interface já foi FICÇÃO, e custou duas telas inteiras até 13/12/2026: declarava `kind`,
+ * `stage`, `nomeArquivo`, `tamanhoBytes`, `uploadStatus`, `capturadoEm`, mais `thumbnailUrl`,
+ * `quoteItemId`, `checklistResultId` e `enviadoPor` — e o servidor manda `tipo`, `etapa`, `nome`,
+ * `tamanho`, `situacaoUpload`, `tiradaEm`, e os quatro últimos não existem.
+ *
+ * O TypeScript não pega isso: a resposta entra como `any` na fronteira e esta declaração é uma
+ * PROMESSA, não uma verificação. O efeito foi silencioso e total:
+ *   · a aba Fotos pulava TODO anexo (`anexo.kind !== "Photo"` com `kind` indefinido é sempre
+ *     verdadeiro), então ela nasceu vazia e nunca mostrou foto nenhuma, em nenhuma OS;
+ *   · a impressão filtrava igual e saía sem fotos.
+ * A página pública do cliente mostrava as mesmas fotos porque ela NÃO filtra por tipo — foi assim
+ * que o defeito apareceu: a mesma OS com fotos para o cliente e sem fotos para a oficina.
+ *
+ * Quem mexer aqui: o contrato está travado por teste (`lib/api/anexo-da-os.test.ts`), com uma
+ * resposta de verdade do servidor.
+ */
 export interface AnexoOs {
     id: string;
-    kind: AttachmentKind;
-    stage: AttachmentStage | null;
-    slot: PhotoSlot | null;
-    url: string | null;
-    thumbnailUrl: string | null;
-    nomeArquivo: string;
+    nome: string;
     contentType: string;
-    tamanhoBytes: number;
+    tamanho: number;
+    tipo: AttachmentKind;
+    etapa: AttachmentStage | null;
+    slot: PhotoSlot | null;
     legenda: string | null;
     visivelCliente: boolean;
-    uploadStatus: UploadStatus;
-    quoteItemId: string | null;
-    checklistResultId: string | null;
-    capturadoEm: string | null;
-    enviadoPor: UsuarioResumo | null;
-    criadoEm: string;
+    situacaoUpload: UploadStatus;
+    url: string | null;
+    tiradaEm: string | null;
 }
 
 export interface AceiteOs {

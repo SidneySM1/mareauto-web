@@ -1,13 +1,29 @@
 // Aba Fotos do detalhe (TELAS §3.6): `PhotoGrid` por etapa, com o olho "visível ao cliente".
 // Upload vai direto para `POST /api/os/{id}/anexos` (a OS já existe aqui — diferente do wizard).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { PhotoGrid, type PhotoGridItem } from "@/components/shared/photo-grid";
+import { errorMessage } from "@/lib/api";
 import { type AnexoOs, type OsDetalhe, osApi, osKeys } from "@/lib/api/os";
 import type { AttachmentStage, PhotoSlot } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { ATTACHMENT_STAGE_LABELS, ATTACHMENT_STAGE_ORDER, CHECKIN_PHOTO_SLOTS } from "@/lib/labels/os";
-import { PhotoGrid } from "@/components/shared/photo-grid";
-import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+
+/**
+ * Do anexo que o servidor manda para o que a grade desenha. A grade tem shape próprio porque o
+ * wizard de entrada também a usa, com fotos que ainda nem subiram — ela não pode depender do DTO.
+ */
+function paraGrade(anexo: AnexoOs): PhotoGridItem {
+    return {
+        id: anexo.id,
+        url: anexo.url,
+        slot: anexo.slot,
+        stage: anexo.etapa,
+        legenda: anexo.legenda,
+        visivelCliente: anexo.visivelCliente,
+        uploadStatus: anexo.situacaoUpload,
+    };
+}
 
 export function AbaFotos({ detalhe, podeEditar }: { detalhe: OsDetalhe; podeEditar: boolean }) {
     const queryClient = useQueryClient();
@@ -43,11 +59,17 @@ export function AbaFotos({ detalhe, podeEditar }: { detalhe: OsDetalhe; podeEdit
     });
 
     // Agrupa por etapa; etapa sem foto só aparece quando dá para adicionar.
-    const porEtapa = new Map<AttachmentStage, AnexoOs[]>();
+    //
+    // OS NOMES VÊM DO SERVIDOR, não do desejo: `tipo` e `etapa`, não `kind` e `stage`. Esta aba
+    // ficou VAZIA desde que nasceu porque lia `anexo.kind`, campo que a resposta não tem — e
+    // `undefined !== "Photo"` é sempre verdadeiro, então todo anexo era pulado. A página pública do
+    // cliente mostrava as mesmas fotos, porque ela não filtra por tipo; foi essa diferença que
+    // denunciou o defeito. Ver o comentário de `AnexoOs` em `lib/api/os.ts`.
+    const porEtapa = new Map<AttachmentStage, PhotoGridItem[]>();
     for (const anexo of detalhe.anexos) {
-        if (anexo.kind !== "Photo" && anexo.kind !== "Video") continue;
-        const etapa = anexo.stage ?? "Other";
-        porEtapa.set(etapa, [...(porEtapa.get(etapa) ?? []), anexo]);
+        if (anexo.tipo !== "Photo" && anexo.tipo !== "Video") continue;
+        const etapa = anexo.etapa ?? "Other";
+        porEtapa.set(etapa, [...(porEtapa.get(etapa) ?? []), paraGrade(anexo)]);
     }
 
     return (
