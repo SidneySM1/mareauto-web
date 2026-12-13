@@ -22,7 +22,7 @@
 //    lateral) → detalhes (chips pequenos, inclusive as horas apontadas, que ocupavam uma linha
 //    inteira só para si) → AÇÃO (o botão de 56 px, intocado).
 import type { FC } from "react";
-import { AlertTriangle, Camera01, ClipboardCheck, Clock, DotsVertical, Package, Play, User01, UserX01 } from "@untitledui/icons";
+import { AlertTriangle, Camera01, ClipboardCheck, Clock, DotsVertical, Package, Play, User01, UserCheck01, UserX01 } from "@untitledui/icons";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
@@ -47,6 +47,11 @@ export interface PatioCardProps {
     onChecklist: () => void;
     onFotos: () => void;
     onAbrirOs: () => void;
+    /**
+     * Trocar o responsável. Ausente = o item não aparece no menu — é assim que a permissão chega
+     * aqui, sem este componente precisar saber de papéis.
+     */
+    onAtribuir?: () => void;
     /** Telefone liberado (`clientes.telefone_completo`): mostra Ligar/WhatsApp. */
     telefone?: string | null;
     isBusy?: boolean;
@@ -84,7 +89,7 @@ const ICONE_DA_ACAO: Record<AcaoPatio, FC<{ className?: string }> | undefined> =
  */
 const BANNER = "[&>div]:rounded-none [&>div]:bg-transparent [&>div]:ring-0 [&_img]:object-[50%_62%] [&_img]:saturate-[.92] [&_img]:contrast-[1.04]";
 
-export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onAbrirOs, telefone, isBusy, readOnly, className }: PatioCardProps) {
+export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onAbrirOs, onAtribuir, telefone, isBusy, readOnly, className }: PatioCardProps) {
     const { os, cronometro, itensResumo, pedidosPeca } = card;
     const atrasada = os.atrasada;
     const emExecucao = os.status === "InProgress";
@@ -271,9 +276,15 @@ export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onA
                                         if (key === "peca") onPedirPeca();
                                         else if (key === "checklist") onChecklist();
                                         else if (key === "fotos") onFotos();
+                                        else if (key === "atribuir") onAtribuir?.();
                                         else onAbrirOs();
                                     }}
                                 >
+                                    {/* Primeiro do menu quando existe: trocar o responsável é o que
+                                        se procura com o carro parado na mão errada, e quem procura
+                                        não quer caçar. Só aparece para quem pode atribuir — a tela
+                                        decide, passando (ou não) o `onAtribuir`. */}
+                                    {onAtribuir && <Dropdown.Item id="atribuir" icon={UserCheck01} label="Atribuir responsável" />}
                                     <Dropdown.Item id="peca" icon={Package} label="Pedir peça" />
                                     <Dropdown.Item id="checklist" icon={ClipboardCheck} label="Checklist" />
                                     <Dropdown.Item id="fotos" icon={Camera01} label="Fotos" />

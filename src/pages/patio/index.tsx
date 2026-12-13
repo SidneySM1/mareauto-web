@@ -21,15 +21,18 @@ import { CargaDeMecanicos } from "@/components/features/execucao/carga-de-mecani
 import { PartRequestSheet } from "@/components/features/execucao/part-request-sheet";
 import { PatioCard } from "@/components/features/execucao/patio-card";
 import { PauseReasonSheet } from "@/components/features/execucao/pause-reason-sheet";
+import { BottomSheet } from "@/components/shared/bottom-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { SkeletonCard } from "@/components/shared/skeleton-card";
 import { ApiError, errorMessage } from "@/lib/api";
 import { type AcaoPatio, type PatioCard as PatioCardDados, type PatioFiltro, execucaoApi, execucaoKeys } from "@/lib/api/execucao";
+import { osApi } from "@/lib/api/os";
 import { useAuth } from "@/lib/auth";
 import { PATIO_EMPTY_LABELS, PATIO_FILTER_LABELS, precisaAssumir } from "@/lib/labels/execucao";
 import { notify } from "@/lib/notify";
+import { cx } from "@/utils/cx";
 
 const FILTROS: PatioFiltro[] = ["hoje", "todas", "aguardando_pecas"];
 
@@ -50,9 +53,15 @@ export default function PatioPage() {
     /** Pedido de assumir a OS de outra pessoa, esperando o sim. */
     const [assumindo, setAssumindo] = useState<{ card: PatioCardDados; acao: AcaoPatio; de: string } | null>(null);
     const [pedindoPeca, setPedindoPeca] = useState<PatioCardDados | null>(null);
+    /** OS cujo responsável está sendo trocado pelo menu do card. */
+    const [atribuindo, setAtribuindo] = useState<PatioCardDados | null>(null);
     const [osEmAcao, setOsEmAcao] = useState<string | null>(null);
 
     const patioGeral = can("execucao.patio_geral");
+    // Trocar o responsável é `os.atribuir` (dono, gerente, recepção e comercial). O `patioGeral`
+    // entra junto porque é ele que traz as `cargas` — sem a lista de mecânicos não há o que
+    // escolher, e um menu que abre vazio é pior que um menu que não existe.
+    const podeAtribuir = can("os.atribuir") && patioGeral;
     // Recepção vê o pátio, mas não aponta tempo: para ela a tela é leitura (TELAS §3.3).
     const podeAgir = can("execucao.apontar");
 
@@ -98,6 +107,17 @@ export default function PatioPage() {
             const motivos = error instanceof ApiError ? (error.data?.motivos as string[] | undefined) : undefined;
             notify.warning(`Não deu para concluir na OS #${card.os.numero}`, motivos?.length ? motivos[0] : errorMessage(error, "Tente de novo."));
         },
+    });
+
+    const atribuir = useMutation({
+        mutationFn: ({ osId, mecanicoId }: { osId: string; mecanicoId: string }) => osApi.atribuir(osId, { mecanicoId }),
+        onSuccess: async (_r, { mecanicoId }) => {
+            const nome = cargas.find((c) => c.mecanicoId === mecanicoId)?.nome;
+            notify.success(nome ? `OS agora é de ${nome}` : "Responsável trocado");
+            setAtribuindo(null);
+            await recarregar();
+        },
+        onError: (erro) => notify.warning("Não deu para trocar o responsável", errorMessage(erro, "Tente de novo.")),
     });
 
     function executar(card: PatioCardDados, qual: AcaoPatio) {
@@ -200,6 +220,7 @@ export default function PatioPage() {
                             onChecklist={() => navigate(`/os/${card.os.id}?aba=execucao#checklists`)}
                             onFotos={() => navigate(`/os/${card.os.id}?aba=fotos`)}
                             onAbrirOs={() => navigate(`/os/${card.os.id}`)}
+                            onAtribuir={podeAtribuir ? () => setAtribuindo(card) : undefined}
                         />
                     ))}
                 </div>
@@ -213,6 +234,53 @@ export default function PatioPage() {
                 onPaused={() => recarregar()}
                 onPedirPeca={() => setPedindoPeca(pausando)}
             />
+
+            {/* A ESCOLHA MOSTRA A CARGA DE CADA UM.
+                Uma lista de nomes faz quem atribui escolher pelo nome que lembrou; com "3 abertas,
+                1 em execução" ao lado, ele escolhe por quem tem mão livre. O dado já vinha na
+                resposta do pátio (é o mesmo da faixa de cima) — não custou chamada nova. */}
+            <BottomSheet
+                open={!!atribuindo}
+                onClose={() => setAtribuindo(null)}
+                title={`Responsável pela OS #${atribuindo?.os.numero ?? ""}`}
+                description={
+                    atribuindo?.os.mecanico
+                        ? `Hoje é de ${atribuindo.os.mecanico.nome}. Escolha quem assume.`
+                        : "Este carro ainda não tem responsável. Escolha quem assume."
+                }
+            >
+                <div className="flex flex-col gap-2">
+                    {cargas.length === 0 && <p className="text-sm text-tertiary">Nenhum mecânico ativo para escolher.</p>}
+                    {cargas.map((carga) => {
+                        const atual = carga.mecanicoId === atribuindo?.os.mecanico?.id;
+                        return (
+                            <button
+                                key={carga.mecanicoId}
+                                type="button"
+                                disabled={atual || atribuir.isPending}
+                                onClick={() => atribuindo && atribuir.mutate({ osId: atribuindo.os.id, mecanicoId: carga.mecanicoId })}
+                                className={cx(
+                                    "flex min-h-14 items-center gap-3 rounded-xl px-3 text-left ring-1 ring-secondary outline-focus-ring transition ring-inset focus-visible:outline-2",
+                                    atual ? "cursor-default bg-secondary" : "bg-primary hover:bg-primary_hover",
+                                )}
+                            >
+                                <span
+                                    className="size-9 shrink-0 rounded-full bg-secondary"
+                                    style={carga.cor ? { boxShadow: `0 0 0 2px ${carga.cor}` } : undefined}
+                                    aria-hidden="true"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-md font-medium text-primary">{carga.nome}</span>
+                                    <span className="block text-xs text-tertiary">
+                                        {carga.abertas} aberta{carga.abertas === 1 ? "" : "s"} · {carga.emExecucao} em execução
+                                    </span>
+                                </span>
+                                {atual && <span className="shrink-0 text-xs font-semibold text-tertiary">atual</span>}
+                            </button>
+                        );
+                    })}
+                </div>
+            </BottomSheet>
 
             <PartRequestSheet open={!!pedindoPeca} onClose={() => setPedindoPeca(null)} osId={pedindoPeca?.os.id ?? ""} osNumero={pedindoPeca?.os.numero} />
 
