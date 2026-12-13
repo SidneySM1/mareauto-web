@@ -298,6 +298,12 @@ export interface ReatribuirOsResultado {
 export interface IniciarCronometroBody {
     tipo?: WorkLogType;
     quoteItemId?: string | null;
+    /**
+     * Confirma que quem está começando passa a ser o RESPONSÁVEL pela OS, no lugar de quem era.
+     * Sem isto o servidor recusa com `responsavel_diferente` — ele não adivinha se foi troca
+     * combinada ou toque errado, e a tela pergunta antes de mandar.
+     */
+    assumir?: boolean;
 }
 
 export interface PausarCronometroBody {

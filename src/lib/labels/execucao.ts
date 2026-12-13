@@ -186,3 +186,18 @@ export function segundosDecorridos(inicioEm: string | null | undefined, agora: n
 export function progressoLabel(concluidos: number, total: number): string {
     return `${Math.min(concluidos, total)}/${total}`;
 }
+
+/**
+ * O nome de quem PERDE o carro quando alguém começa o serviço — ou `null` quando não há nada a
+ * perguntar. É a decisão inteira do "assumir" do pátio, numa função.
+ *
+ * Mora aqui, e não dentro da tela, porque o `ConfirmModal` não renderiza fechado numa suíte sem
+ * DOM: a regra dentro do componente não teria onde ser testada.
+ *
+ * Perguntar a MAIS custa um clique; a menos troca o responsável de um carro sem ninguém ter
+ * pedido — por isso, sem saber quem está logado, pergunta.
+ */
+export function precisaAssumir(responsavel: { id: string; nome: string } | null | undefined, meuId: string | null | undefined): string | null {
+    if (!responsavel) return null;
+    return responsavel.id === meuId ? null : responsavel.nome;
+}

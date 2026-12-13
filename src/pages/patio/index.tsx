@@ -13,8 +13,9 @@
 // O relógio é SEMPRE o do servidor (RN-21): o card recebe `inicioEm` e conta a partir dele.
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, RefreshCw01, Tool02 } from "@untitledui/icons";
+import { Package, RefreshCw01, Tool02, UserCheck01 } from "@untitledui/icons";
 import { useNavigate } from "react-router";
+import { ConfirmModal } from "@/components/application/modals/confirm-modal";
 import { Button } from "@/components/base/buttons/button";
 import { CargaDeMecanicos } from "@/components/features/execucao/carga-de-mecanicos";
 import { PartRequestSheet } from "@/components/features/execucao/part-request-sheet";
@@ -27,7 +28,7 @@ import { SkeletonCard } from "@/components/shared/skeleton-card";
 import { ApiError, errorMessage } from "@/lib/api";
 import { type AcaoPatio, type PatioCard as PatioCardDados, type PatioFiltro, execucaoApi, execucaoKeys } from "@/lib/api/execucao";
 import { useAuth } from "@/lib/auth";
-import { PATIO_EMPTY_LABELS, PATIO_FILTER_LABELS } from "@/lib/labels/execucao";
+import { PATIO_EMPTY_LABELS, PATIO_FILTER_LABELS, precisaAssumir } from "@/lib/labels/execucao";
 import { notify } from "@/lib/notify";
 
 const FILTROS: PatioFiltro[] = ["hoje", "todas", "aguardando_pecas"];
@@ -41,11 +42,13 @@ const GRADE = "grid gap-4 md:grid-cols-2 2xl:grid-cols-3";
 export default function PatioPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { tenant, can } = useAuth();
+    const { tenant, user, can } = useAuth();
 
     const [filtro, setFiltro] = useState<PatioFiltro>("hoje");
     const [mecanicoId, setMecanicoId] = useState<string | null>(null);
     const [pausando, setPausando] = useState<PatioCardDados | null>(null);
+    /** Pedido de assumir a OS de outra pessoa, esperando o sim. */
+    const [assumindo, setAssumindo] = useState<{ card: PatioCardDados; acao: AcaoPatio; de: string } | null>(null);
     const [pedindoPeca, setPedindoPeca] = useState<PatioCardDados | null>(null);
     const [osEmAcao, setOsEmAcao] = useState<string | null>(null);
 
@@ -71,9 +74,9 @@ export default function PatioPage() {
     }
 
     const acao = useMutation({
-        mutationFn: async ({ card, acao }: { card: PatioCardDados; acao: AcaoPatio }) => {
-            if (acao === "iniciar") return { tipo: acao, dados: await execucaoApi.iniciar(card.os.id) };
-            if (acao === "retomar") return { tipo: acao, dados: await execucaoApi.retomar(card.os.id) };
+        mutationFn: async ({ card, acao, assumir }: { card: PatioCardDados; acao: AcaoPatio; assumir?: boolean }) => {
+            if (acao === "iniciar") return { tipo: acao, dados: await execucaoApi.iniciar(card.os.id, { assumir }) };
+            if (acao === "retomar") return { tipo: acao, dados: await execucaoApi.retomar(card.os.id, { assumir }) };
             if (acao === "marcar_pronto") return { tipo: acao, dados: await execucaoApi.marcarPronto(card.os.id) };
             return { tipo: acao, dados: null };
         },
@@ -106,6 +109,22 @@ export default function PatioPage() {
             navigate(`/os/${card.os.id}?aba=execucao`);
             return;
         }
+        // COMEÇAR O CARRO DE OUTRA PESSOA PERGUNTA ANTES.
+        //
+        // Quem começa o serviço passa a ser o responsável (o servidor exige `assumir`). Trocar o
+        // dono de um carro é o tipo de coisa que não pode acontecer por um toque errado num botão
+        // de 56 px, com a mão suja — e é pior ainda quando acontece em silêncio: o pátio passa a
+        // mostrar uma pessoa e quem está com o carro é outra.
+        //
+        // A pergunta é feita AQUI com o dado que o card já tem, para a pessoa não levar um erro
+        // depois de clicar. O servidor recusa de qualquer jeito sem a confirmação: ele é a
+        // autoridade, esta tela é só a gentileza.
+        const de = precisaAssumir(card.os.mecanico, user?.id);
+        if ((qual === "iniciar" || qual === "retomar") && de !== null) {
+            setAssumindo({ card, acao: qual, de });
+            return;
+        }
+
         acao.mutate({ card, acao: qual });
     }
 
@@ -196,6 +215,24 @@ export default function PatioPage() {
             />
 
             <PartRequestSheet open={!!pedindoPeca} onClose={() => setPedindoPeca(null)} osId={pedindoPeca?.os.id ?? ""} osNumero={pedindoPeca?.os.numero} />
+
+            {/* A troca de responsável dita com todas as letras, com o NOME de quem perde o carro.
+                "Deseja continuar?" não serve aqui: o que muda não é o cronômetro, é de quem é a OS. */}
+            <ConfirmModal
+                isOpen={!!assumindo}
+                icon={UserCheck01}
+                title={`Assumir a OS #${assumindo?.card.os.numero ?? ""}?`}
+                confirmLabel="Assumir e começar"
+                busy={acao.isPending}
+                onConfirm={() => {
+                    if (assumindo) acao.mutate({ card: assumindo.card, acao: assumindo.acao, assumir: true });
+                    setAssumindo(null);
+                }}
+                onClose={() => setAssumindo(null)}
+            >
+                Esta OS é de <strong>{assumindo?.de}</strong>. Ao começar, você passa a ser o responsável e ela sai da lista dele. O tempo que ele já apontou
+                continua registrado.
+            </ConfirmModal>
         </div>
     );
 }
