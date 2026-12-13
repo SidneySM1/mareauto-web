@@ -220,7 +220,13 @@ export default function AgendaPage() {
                         a recepção vem fazer aqui. Continua no mesmo lugar em Configurações. */}
                     <RowActions
                         size="md"
-                        className="sm:ml-auto"
+                        // `justify-start` empilhado e `justify-end` lado a lado. O `RowActions`
+                        // alinha à direita por padrão, que é o certo em linha de tabela e errado
+                        // aqui embaixo: com a navegação começando na esquerda e as ações começando
+                        // no meio da tela, as duas fileiras ficam com margens que não conversam —
+                        // o mesmo desalinhamento que o `flex-wrap` causava, só que agora de
+                        // propósito. Visto em print de 390 px, não deduzido.
+                        className="justify-start sm:ml-auto sm:justify-end"
                         menuLabel="Mais ações da agenda"
                         acoes={[
                             ...(podeEditar
