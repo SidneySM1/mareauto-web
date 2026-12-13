@@ -592,12 +592,15 @@ export default function RadarPage() {
                     </Button>
                 )}
 
+                {/* "Ver como lista" SAIU DAQUI em 13/12/2026, e não por capricho de arrumação.
+                    Havia dois controles para a mesma coisa no desktop: este e o do cabeçalho. E
+                    eram DESIGUAIS — o do cabeçalho alterna nos dois sentidos e existe nos dois
+                    modos; este só ia para a lista, e sumia junto com a barra lateral assim que
+                    você chegava lá. Quem clicasse aqui procuraria o caminho de volta no mesmo
+                    lugar e não acharia. Ficou o do cabeçalho, que é o único que serve sempre. */}
                 <div className="mt-auto flex flex-col gap-2">
                     <Button color="link-gray" size="sm" iconLeading={HelpCircle} onClick={() => setAtalhosAbertos(true)}>
                         Atalhos do teclado
-                    </Button>
-                    <Button color="link-gray" size="sm" iconLeading={List} onClick={() => trocarModo(true)}>
-                        Ver como lista
                     </Button>
                 </div>
             </aside>

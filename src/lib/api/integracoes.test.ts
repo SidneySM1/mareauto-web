@@ -1,4 +1,4 @@
-// Garante o que a tela de Integrações assume: os 12 providers existem, cada um tem rótulo,
+// Garante o que a tela de Integrações assume: os 11 providers existem, cada um tem rótulo,
 // as chaves de query são sempre ["integracoes", tenantId, ...] e os rótulos de estado cobrem
 // todos os valores possíveis (nenhum "undefined" vazando para a interface).
 import { describe, expect, it } from "vitest";
@@ -21,11 +21,15 @@ describe("providers de integração", () => {
     // novo sem rótulo ou sem ícone já não compila — mas provider novo que ninguém montou na tela
     // compila e some. Esta contagem obriga quem acrescentou a passar por aqui.
     //
-    // 12 desde 12/12/2026, quando entrou `meta` (WhatsApp oficial da Meta), que convive com a
-    // `uazapi` em vez de substituí-la.
-    it("são exatamente os 12 cards da tela", () => {
-        expect(INTEGRATION_PROVIDERS).toHaveLength(12);
-        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(12);
+    // Voltou a 11 em 13/12/2026: `meta` ENTROU e SAIU no mesmo dia, e a saída é a decisão que
+    // vale. O WhatsApp oficial é da PLATAFORMA — um número, templates aprovados uma vez — e
+    // configurá-lo pede id de número, token de sistema, app secret e verify token. Ninguém numa
+    // oficina faz isso, e oferecer a opção é pior que não oferecer. As credenciais passaram para
+    // o ambiente do servidor. A `uazapi` ficou porque é o oposto: sessão e grupo são de cada
+    // oficina.
+    it("são exatamente os 11 cards da tela", () => {
+        expect(INTEGRATION_PROVIDERS).toHaveLength(11);
+        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(11);
     });
 
     it("todos têm rótulo em pt-BR", () => {

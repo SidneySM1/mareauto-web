@@ -5,7 +5,6 @@ import type { AiUseCaseKey, IntegrationProvider, WhatsAppEstado } from "@/lib/ap
 
 export const INTEGRATION_PROVIDER_LABELS: Record<IntegrationProvider, string> = {
     uazapi: "WhatsApp (uazapi)",
-    meta: "WhatsApp oficial (Meta)",
     kyllm: "IA (KyLLM)",
     plate: "Consulta de placa",
     fipe: "Tabela FIPE",

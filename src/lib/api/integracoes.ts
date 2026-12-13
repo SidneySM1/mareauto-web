@@ -12,10 +12,6 @@ import type { IntegrationStatus } from "./types";
 export const INTEGRATION_PROVIDERS = [
     "uazapi",
     "kyllm",
-    // Logo depois da uazapi de propósito: as duas são WhatsApp e CONVIVEM — a Meta manda para o
-    // cliente com template aprovado, a uazapi responde pelo grupo da oficina, porque a Cloud API
-    // não tem envio para grupo. Ficarem lado a lado na lista é o que deixa isso óbvio na tela.
-    "meta",
     "plate",
     "fipe",
     "images",
@@ -154,85 +150,15 @@ export interface PixPrevia {
     qrSvg: string;
 }
 
-// ── Meta (WhatsApp Cloud API oficial) ───────────────────────────────────────
-// CONVIVE com a uazapi, não a substitui: a Cloud API não envia para GRUPO, então o grupo da oficina
-// e os avisos de equipe continuam na uazapi. O que vai pela Meta é a mensagem ao CLIENTE.
+// A META NÃO ESTÁ AQUI, e isso é decisão de produto (13/12/2026).
 //
-// Por que `meta` entra como string própria e NÃO na união `IntegrationProvider`: os mapas
-// `Record<IntegrationProvider, …>` de rótulo (`lib/labels/integracoes.ts`) e de ícone são
-// exaustivos. Acrescentar "meta" à união quebra a compilação desses mapas, e eles são de outro
-// dono nesta onda. Quando o integrador juntar, basta mover a string para `INTEGRATION_PROVIDERS` e
-// preencher os dois Records — as chamadas abaixo não mudam.
-export const META_PROVIDER = "meta" as const;
-export type MetaProvider = typeof META_PROVIDER;
-
-/** Versão da Graph API usada quando a oficina não informa outra. */
-export const META_API_VERSION_PADRAO = "v21.0";
-
-/** Config não secreta do `meta` (o que volta em claro no GET). */
-export interface MetaConfig {
-    phoneNumberId: string;
-    wabaId: string;
-    apiVersion: string;
-}
-
-/** Segredos write-only do `meta` — mesma mecânica da uazapi: nunca voltam em claro. */
-export const META_SEGREDOS = ["token", "appSecret", "webhookVerifyToken"] as const;
-export type MetaSegredo = (typeof META_SEGREDOS)[number];
-
-/** Qualidade do número na Meta. É o aviso que chega ANTES de a Meta limitar o envio. */
-export type MetaQualidade = "GREEN" | "YELLOW" | "RED" | "UNKNOWN";
-
-/** Mesmo formato dos outros provedores; só o `provider` é a string própria. */
-export interface MetaDetalhe extends Omit<IntegracaoDetalhe, "provider"> {
-    provider: MetaProvider;
-}
-
-/** O que o card mostra como estado do número, lido de `extras`. */
-export interface MetaEstado {
-    numero: string | null;
-    /** Nome que o cliente da oficina vê como remetente. */
-    nomeVerificado: string | null;
-    qualidade: MetaQualidade;
-    webhookUrl: string | null;
-}
-
-/** Primeira chave presente em `extras`, como texto. Aceita o nome em pt-BR e o da Graph API. */
-function extraDe(extras: IntegracaoExtras | undefined, chaves: readonly string[]): string | null {
-    for (const chave of chaves) {
-        const valor = extras?.[chave];
-        if (valor === null || valor === undefined || valor === "") continue;
-        return typeof valor === "string" ? valor : String(valor);
-    }
-    return null;
-}
-
-export function metaEstado(detalhe: MetaDetalhe | null | undefined): MetaEstado {
-    const extras = detalhe?.extras;
-    const qualidade = (extraDe(extras, ["qualidade", "qualityRating", "quality_rating"]) ?? "").toUpperCase();
-
-    return {
-        numero: extraDe(extras, ["numero", "numeroExibicao", "displayPhoneNumber", "display_phone_number"]),
-        nomeVerificado: extraDe(extras, ["nomeVerificado", "verifiedName", "verified_name"]),
-        qualidade: qualidade === "GREEN" || qualidade === "YELLOW" || qualidade === "RED" ? qualidade : "UNKNOWN",
-        webhookUrl: extraDe(extras, ["webhookUrl", "urlDoWebhook"]),
-    };
-}
-
-/** Config com os padrões aplicados, para o formulário nunca começar com `undefined`. */
-export function metaConfig(config: IntegracaoConfig | null | undefined): MetaConfig {
-    const texto = (campo: string) => {
-        const valor = config?.[campo];
-        if (valor === null || valor === undefined) return "";
-        return typeof valor === "string" ? valor : String(valor);
-    };
-
-    return {
-        phoneNumberId: texto("phoneNumberId"),
-        wabaId: texto("wabaId"),
-        apiVersion: texto("apiVersion") || META_API_VERSION_PADRAO,
-    };
-}
+// O WhatsApp oficial é da PLATAFORMA: um número só, com os templates aprovados uma vez na conta
+// da Meta. Configurar aquilo pede id de número, token de usuário de sistema, app secret e verify
+// token — ninguém numa oficina mecânica vai fazer isso, e não deve ter a opção de tentar. As
+// credenciais vivem no AMBIENTE do servidor (seção `Meta`), não numa tela por oficina.
+//
+// A uazapi CONTINUA aqui pelo motivo oposto: a sessão e o grupo são de CADA oficina, e é ela
+// quem fala com o grupo — a Cloud API não envia para grupo.
 
 export const integracoesApi = {
     listar: (opts?: ApiOptions) => request<IntegracaoResumo[]>("/integracoes", opts),
@@ -255,13 +181,9 @@ export const integracoesApi = {
 
     rotacionarWebhook: () => request<{ webhookUrl: string }>("/integracoes/uazapi/webhook/rotacionar", { method: "POST" }),
 
-    // ── Meta (WhatsApp Cloud API) ───────────────────────────────────────────
     // Mesmo desenho dos outros provedores: GET, PUT e POST /testar no mesmo prefixo.
-    obterMeta: (opts?: ApiOptions) => request<MetaDetalhe>(`/integracoes/${META_PROVIDER}`, opts),
 
-    salvarMeta: (body: SalvarIntegracaoPayload) => request<MetaDetalhe>(`/integracoes/${META_PROVIDER}`, { method: "PUT", body }),
 
-    testarMeta: () => request<TesteResultado>(`/integracoes/${META_PROVIDER}/testar`, { method: "POST" }),
 
     // ── IA (KyLLM) ──────────────────────────────────────────────────────────
     testarIa: (body?: { prompt?: string }) => request<TesteIaResultado>("/integracoes/kyllm/testar", { method: "POST", body: body ?? {} }),
@@ -282,7 +204,6 @@ export const integracoesKeys = {
         ["integracoes", tenantId ?? null, "detalhe", provider] as const,
     statusWhatsApp: (tenantId: string | null | undefined) => ["integracoes", tenantId ?? null, "uazapi", "status"] as const,
     /** Mesma forma de `detalhe`, para a invalidação de `lista`/`todas` continuar valendo. */
-    detalheMeta: (tenantId: string | null | undefined) => ["integracoes", tenantId ?? null, "detalhe", META_PROVIDER] as const,
     grupos: (tenantId: string | null | undefined) => ["integracoes", tenantId ?? null, "uazapi", "grupos"] as const,
     usoIa: (tenantId: string | null | undefined, periodo: string) => ["integracoes", tenantId ?? null, "kyllm", "uso", periodo] as const,
     previaPix: (tenantId: string | null | undefined, valor?: number) => ["integracoes", tenantId ?? null, "pix", "previa", valor ?? null] as const,
