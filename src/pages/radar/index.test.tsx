@@ -393,6 +393,34 @@ describe("RadarCard", () => {
         expect(html).toContain("h-full");
         expect(html).toContain("mt-auto");
     });
+
+    // ALVOS DE TOQUE, MEDIDOS EM 13/12/2026 com Playwright em 390 px.
+    //
+    // "Ver mais" dava 58×20 px e o chip "Ver de onde veio" 228×36, repetidos nos dez cartões da
+    // fila: trinta dos defeitos da primeira varredura de geometria eram estes botões. O mínimo
+    // do projeto é 44 px (`docs/CONTEXTO.md` §5.3) e isto é alvo de dedo no pátio, com a mão
+    // suja. Depois do conserto: 66×44 e 228×44.
+    //
+    // Os 24 px de altura do "Ver mais" vêm de `min-h-11` com `-my-3`: a CAIXA do botão fica com
+    // 44 px e a margem negativa devolve os 24 ao fluxo, então a linha da descrição continua com
+    // 20 px — num celular de 640 px o cartão não tem 24 px para dar.
+    it("o “Ver mais” tem 44 px de alvo sem roubar altura do cartão", () => {
+        const html = render(<RadarCard cartao={cartao} onAbrirFoco={() => {}} />);
+
+        const verMais = /<button[^>]*>Ver mais<\/button>/.exec(html)?.[0] ?? "";
+        expect(verMais, "o botão “Ver mais” não foi encontrado").not.toBe("");
+        expect(verMais, `alvo abaixo de 44 px (CONTEXTO §5.3): ${verMais}`).toContain("min-h-11");
+        expect(verMais, "sem a margem negativa o alvo de 44 px custa 24 px de altura em cada cartão").toContain("-my-3");
+    });
+
+    it("o chip de evidência tem 44 px de alvo (medido em 36 antes de 13/12/2026)", () => {
+        const html = render(<RadarCard cartao={cartao} />);
+
+        const chip = /<button[^>]*aria-label="Ver de onde veio[^>]*>/.exec(html)?.[0] ?? "";
+        expect(chip, "o chip de evidência não foi encontrado — o cartão de teste tem `sinais`?").not.toBe("");
+        expect(chip, `alvo abaixo de 44 px (CONTEXTO §5.3): ${chip}`).toContain("min-h-11");
+        expect(chip, "`min-h-9` eram os 36 px medidos; o projeto exige 44").not.toContain("min-h-9");
+    });
 });
 
 describe("deck", () => {
@@ -425,6 +453,12 @@ describe("altura do deck", () => {
     //
     // Nenhum teste pegou porque todos olhavam CONTEÚDO, e isto é geometria. Este olha a classe:
     // é o que separa "ocupa o espaço que tem" de "ocupa a tela".
+    //
+    // E ELE RECORTA O ELEMENTO, desde 13/12/2026. Antes afirmava `toContain("h-full")` e
+    // `not.toContain("h-dvh")` sobre o HTML INTEIRO: passava se QUALQUER nó da árvore tivesse a
+    // classe, e bastava um `h-full` em qualquer lugar para a trava dar verde com o deck errado.
+    // É por isso que a raiz da página em `h-dvh` atravessou duas varreduras sem ninguém notar.
+    // O teste do `<header>` em cima já recortava o seu elemento; este passa a fazer igual.
     it("ocupa o espaço que sobra, e não a tela inteira", () => {
         const html = render(
             <ReelsDeck cartoes={[cartao]} ativo={0} onAtivoChange={() => {}}>
@@ -432,8 +466,37 @@ describe("altura do deck", () => {
             </ReelsDeck>,
         );
 
-        expect(html).not.toContain("h-dvh");
-        expect(html).toContain("h-full");
+        const deck = /<div[^>]*data-testid="radar-deck"[^>]*>/.exec(html)?.[0] ?? "";
+        expect(deck, "o deck precisa do `data-testid=radar-deck` — é por ele que a suíte de responsividade o mede").not.toBe("");
+        expect(deck).toContain("h-full");
+        expect(deck).not.toContain("h-dvh");
+    });
+
+    // MEDIDO EM 13/12/2026, e é o defeito que estava no ar — não o `h-dvh` de que se suspeitava.
+    //
+    // A caixa entre o item do deck e o `<article>` era `w-full` e mais nada. Sem altura nela, o
+    // `h-full` do cartão resolvia contra altura indefinida, que em CSS vira `auto`: o cartão
+    // passava a medir o próprio conteúdo. Os dez cartões da fila mediram 544, 604, 611, 619,
+    // 624, 639, 650, 653, 694 e 733 px em 390 px de largura — dez alturas, porque a foto
+    // (`h-2/5`) caía em `auto` junto e assumia a proporção do arquivo. Em 390×640 (o celular com
+    // a barra de endereço aberta) o item do deck tem 580 px, e oito dos dez cartões passavam
+    // disso: o rodapé de Pular/Match ficava 76 px abaixo da dobra, inalcançável por causa do
+    // `snap-mandatory`. Com a altura de volta, os dez medem exatamente a fatia e a foto volta a
+    // ser 2/5 dela.
+    it("a caixa que embrulha o cartão tem altura — sem ela o cartão mede o conteúdo", () => {
+        const html = render(
+            <AuthProvider>
+                <RadarPage />
+            </AuthProvider>,
+            semearFila(),
+        );
+
+        const caixa = /<div class="[^"]*lg:max-w-120[^"]*"/.exec(html)?.[0] ?? "";
+        expect(caixa, "a caixa do cartão no deck (`lg:max-w-120`) não foi encontrada").not.toBe("");
+        expect(caixa, `sem altura nesta caixa o \`h-full\` do cartão cai em \`auto\`: ${caixa}`).toContain("h-full");
+        // `lg:h-auto` porque no desktop quem manda é o `lg:max-h-[85vh]` do cartão, dentro do
+        // `lg:py-4` do palco — ali `h-full` transbordaria o padding.
+        expect(caixa).toContain("lg:h-auto");
     });
 });
 

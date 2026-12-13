@@ -93,6 +93,17 @@ export function LineItem({
         </div>
     );
 
+    // `min-h-11 min-w-11` nos DOIS, e o motivo é medido: `ButtonUtility size="xs"` é ícone `size-4`
+    // (16 px) com `p-1.5` (6+6) — 28×28 px exatos, contra os 44 px mínimos do projeto
+    // (`docs/CONTEXTO.md:146`). No celular esta linha é a única forma de tirar um item do orçamento,
+    // e é ação DESTRUTIVA: 28 px ao lado de um alvo de foto de 28 px é um toque errado por engano
+    // apagando item que o cliente vai pagar.
+    //
+    // Os dois ampliam juntos de propósito (§5.4, "uma altura só"): alvos vizinhos de tamanhos
+    // diferentes na mesma linha ensinam a mira errada. O ícone continua `size-4` — muda o ALVO, não
+    // o desenho.
+    const alvoDeToque = "min-h-11 min-w-11";
+
     const acoes = (
         <div className="flex items-center gap-1">
             {onPhotos && (
@@ -102,11 +113,12 @@ export function LineItem({
                     icon={Image01}
                     tooltip={item.fotos > 0 ? `${item.fotos} foto(s)` : "Vincular foto"}
                     onClick={onPhotos}
+                    className={alvoDeToque}
                 />
             )}
             {item.fotos > 0 && <span className="text-xs text-tertiary tabular-nums">{item.fotos}</span>}
             {onRemove && !travado && (
-                <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Remover item" onClick={onRemove} />
+                <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Remover item" onClick={onRemove} className={alvoDeToque} />
             )}
             {extra}
         </div>
@@ -133,7 +145,10 @@ export function LineItem({
                 {selo}
 
                 {!travado && (
-                    <div className="grid grid-cols-2 gap-3">
+                    // `linha-de-filtros` (CONTEXTO §5.4): os dois controles são `size="sm"`, que
+                    // rende 40 px — medido em 390 px na aba de orçamento. A linha de urgência
+                    // logo abaixo já é `min-h-11`, então eram 40 e 44 empilhados no mesmo card.
+                    <div className="linha-de-filtros grid grid-cols-2 gap-3">
                         <QuantityStepper
                             label="Qtd."
                             value={item.quantidade}

@@ -192,8 +192,11 @@ export function VehicleComboBox({
                     <GradeDeEsqueletos />
                 ) : (
                     <>
+                        {/* `linha-de-filtros`: `Input size="md"` rende 40 px e este campo aparece no
+                            wizard de entrada, no celular — medido em 390 px, 358×40, abaixo do
+                            mínimo de 44 (`docs/CONTEXTO.md:146`). */}
                         {(marcas.data?.length ?? 0) > 12 && (
-                            <div onKeyDown={teclaNaBuscaDeMarca}>
+                            <div onKeyDown={teclaNaBuscaDeMarca} className="linha-de-filtros">
                                 <Input
                                     aria-label="Procurar marca"
                                     placeholder="Procurar marca (ex.: honda, vw)"

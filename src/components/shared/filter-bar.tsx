@@ -77,7 +77,14 @@ export function FilterBar({ options, value, onChange, children, sticky, variant 
                     </AriaToggleButton>
                 ))}
             </AriaToggleButtonGroup>
-            {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+            {/* `linha-de-filtros` (CONTEXTO §5.4, `globals.css:332`) impõe 44 px a `input`, `button`
+                e `[role=combobox]` do slot. O comentário no topo deste arquivo já prometia "alvos
+                ≥ 44 px no toque", e os CHIPS cumpriam (`min-h-11`) — o slot de `children`, não: em
+                390 px o "Buscar cliente" do `/clientes` e o "Buscar veículo" do `/veiculos` saíam
+                com 358×40 px, porque `Input size="md"` é `py-2` + 24 px de linha = 40. A regra da
+                linha resolve de uma vez para todos os chamadores, em vez de um `min-h-11`
+                espalhado em cada tela — que foi exatamente o que a lista de OS já pagou. */}
+            {children && <div className="linha-de-filtros flex flex-wrap items-center gap-2">{children}</div>}
         </div>
     );
 }

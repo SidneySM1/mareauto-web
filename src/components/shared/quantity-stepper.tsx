@@ -76,6 +76,12 @@ export function QuantityStepper({
         "hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2 focus-visible:-outline-offset-2",
         "disabled:cursor-not-allowed disabled:text-fg-disabled",
         size === "sm" ? "size-10" : "size-11",
+        // `size="sm"` dá 40x40 px, e 40 é menos que os 44 do alvo mínimo
+        // (`docs/CONTEXTO.md:146`). A altura o `linha-de-filtros` de quem usa já corrige (ele impõe
+        // `min-height` a `button`), mas a LARGURA não — medido em 390 px na aba de orçamento:
+        // "Diminuir" e "Aumentar" saíam 40x44. O mínimo de largura fecha isso sem mexer no `sm`,
+        // que continua valendo para o padding e para o ícone.
+        "min-w-11",
     );
 
     return (
@@ -99,11 +105,19 @@ export function QuantityStepper({
                     <Minus className="size-4" />
                 </button>
 
+                {/* `self-stretch` é o alvo de toque, não enfeite.
+                    Medido em 390 px na aba de orçamento: o campo saía 56×24 px — 24 é a altura da
+                    linha de texto — dentro de uma caixa VISÍVEL de 40 (`size="sm"`) ou 44 px, cuja
+                    altura vem dos dois botões. Os ~8 px de cima e de baixo eram área morta: clicar
+                    ali não dava foco ao campo. Mesmo defeito de `money-input.tsx`, mas aqui a caixa
+                    NÃO tem altura declarada (`w-max items-center`, altura vinda dos filhos), então
+                    `h-full` cairia em `auto`; `self-stretch` desfaz o `items-center` só para este
+                    item e ele ocupa a altura da linha. */}
                 <AriaInput
                     inputMode="decimal"
                     aria-label={!label ? (props["aria-label"] ?? "Quantidade") : undefined}
                     className={cx(
-                        "w-14 min-w-0 bg-transparent text-center text-md font-medium text-primary tabular-nums outline-hidden disabled:text-disabled",
+                        "w-14 min-w-0 self-stretch bg-transparent text-center text-md font-medium text-primary tabular-nums outline-hidden disabled:text-disabled",
                         unit && "w-12",
                     )}
                 />

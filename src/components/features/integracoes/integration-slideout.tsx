@@ -24,14 +24,12 @@ import {
 import { useAuth } from "@/lib/auth";
 import { AVISO_EM_BREVE } from "@/lib/labels/integracoes";
 import { notify } from "@/lib/notify";
-import { EmailForm } from "./email-form";
 import { FipeCard } from "./fipe-card";
 import type { IntegrationFormProps } from "./form-contract";
 import { ImagesCard } from "./images-card";
 import { KyLlmForm } from "./kyllm-form";
 import { PixForm } from "./pix-form";
 import { PlateForm } from "./plate-form";
-import { StorageForm } from "./storage-form";
 import { UazapiForm } from "./uazapi-form";
 import { WebhooksForm } from "./webhooks-form";
 
@@ -43,8 +41,6 @@ const FORMULARIOS: Partial<Record<IntegrationProvider, (props: IntegrationFormPr
     fipe: FipeCard,
     images: ImagesCard,
     pix: PixForm,
-    storage: StorageForm,
-    email: EmailForm,
     webhooks: WebhooksForm,
 };
 

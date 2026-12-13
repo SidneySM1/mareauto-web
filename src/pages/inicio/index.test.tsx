@@ -335,3 +335,39 @@ describe("Início · estados que não podem derrubar a tela", () => {
         expect(html).toContain("Carros no pátio");
     });
 });
+
+// ── GEOMETRIA, não conteúdo ──────────────────────────────────────────────────────────────────────
+//
+// Medido em 390×844 px na pilha Docker: o Início rolava 15 px DE LADO. A causa não estava na lista
+// de atenção (que já tem `min-w-0` e `truncate`), e sim nas grades da página: `className="grid …
+// lg:grid-cols-12"` não declara coluna no celular, então o navegador cria uma faixa IMPLÍCITA de
+// tamanho `auto` — e faixa `auto` jamais encolhe abaixo do min-content dos filhos. O
+// `grid-template-columns` resolveu em 388,875 px dentro de um pai de 358.
+//
+// A trava RECORTA cada atributo `class` que liga `display: grid` e exige coluna base ali. Asserção
+// sobre o HTML inteiro não serviria: `toContain("grid-cols-1")` passaria com UMA grade certa e três
+// erradas — foi assim que um `h-dvh` na raiz do Radar passou por 945 testes verdes.
+describe("Início · as grades não podem rolar a página de lado em 390 px", () => {
+    /** Todo valor de `class=` cujo token solto `grid` liga `display: grid`. */
+    function gradesDe(html: string): string[] {
+        return [...html.matchAll(/class="([^"]*)"/g)]
+            .map((m) => m[1])
+            .filter((classes) => classes.split(/\s+/).includes("grid"));
+    }
+
+    const comColunaBase = (classes: string) => classes.split(/\s+/).some((t) => /^grid-cols-\d+$/.test(t));
+
+    it.each(["Owner", "Receptionist", "Sales"] as UserRole[])("papel %s", (papel) => {
+        const grades = gradesDe(renderizar(papel, respostaDoInicio(papel)));
+
+        expect(grades.length).toBeGreaterThan(0);
+        expect(grades.filter((g) => !comColunaBase(g))).toEqual([]);
+    });
+
+    it("o esqueleto de carregando também declara coluna base", () => {
+        const grades = gradesDe(renderizar("Owner", null));
+
+        expect(grades.length).toBeGreaterThan(0);
+        expect(grades.filter((g) => !comColunaBase(g))).toEqual([]);
+    });
+});

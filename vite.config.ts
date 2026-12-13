@@ -39,6 +39,15 @@ export default defineConfig(({ mode }) => {
         test: {
             // Fuso fixo em America/Sao_Paulo (ver vitest.global-setup.ts)
             globalSetup: ["./vitest.global-setup.ts"],
+            // O `responsivo.spec.ts` é do PLAYWRIGHT, não do Vitest: ele abre navegador, e o
+            // padrão do Vitest (`**/*.{test,spec}.ts`) o pegaria junto. Sem esta exclusão, um
+            // `npm test` que hoje roda em segundos tentaria subir o Chrome e quebrava.
+            //
+            // Só os `.spec.ts` saem. Os `.test.ts` de dentro de `responsivo/` FICAM de
+            // propósito: são os testes das regras de medição (`auxiliares/medidas.test.ts`),
+            // rodam em Node sem navegador e são o que impede a suíte de responsividade de
+            // apodrecer sem ninguém notar.
+            exclude: ["**/node_modules/**", "**/dist/**", "responsivo/**/*.spec.ts"],
         },
         server: {
             port: 3000,

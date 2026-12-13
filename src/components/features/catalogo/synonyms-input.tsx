@@ -43,11 +43,14 @@ export function SynonymsInput({ value, onChange, label = "Outros nomes", hint, m
                         `flex h-11 items-center gap-2 rounded-lg bg-primary px-3 shadow-xs ring-1 ring-primary ring-inset ${isFocusWithin ? "ring-2 ring-brand" : ""}`
                     }
                 >
+                    {/* `h-full` pelo mesmo motivo medido em `money-input.tsx`: a caixa é de
+                        44 px e o `<input>` sozinho mede 24 — sem isso, clicar perto da borda da
+                        caixa não dá foco ao campo. */}
                     <AriaInput
                         onKeyDown={teclado}
                         placeholder={value.length >= max ? `Máximo de ${max}` : "Digite e aperte Enter"}
                         disabled={value.length >= max}
-                        className="min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:text-disabled"
+                        className="h-full min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:text-disabled"
                     />
                     <button
                         type="button"

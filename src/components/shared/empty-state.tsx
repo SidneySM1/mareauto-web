@@ -63,7 +63,13 @@ function renderAction(action: EmptyStateAction | ReactNode, primary: boolean) {
     const common = {
         size: primary ? ("lg" as const) : ("md" as const),
         iconLeading: action.icon,
-        className: primary ? "min-h-11" : undefined,
+        // O `min-h-11` vale para os DOIS. O secundário é `color="link-color" size="md"`, que não
+        // tem fundo nem padding vertical: medido em 390 px, o "Abrir agenda" do vazio da agenda de
+        // hoje (`agenda-today.tsx:57`) saiu com 87,7×20 px — menos da metade do mínimo de 44 px
+        // (`docs/CONTEXTO.md:146`). O primário já tinha; só o secundário ficou de fora, e ele é a
+        // única saída de telas como o "Limpar filtros" do `NoResults`. Mínimo de altura num botão
+        // de linha não estica card nenhum: ele não é o que define a altura do bloco.
+        className: "min-h-11",
         isLoading: action.isLoading,
     };
     if (action.href) {

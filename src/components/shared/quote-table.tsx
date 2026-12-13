@@ -90,8 +90,19 @@ export function QuoteTable({
                         </header>
                     )}
 
-                    {/* Desktop */}
-                    <div className="hidden overflow-x-auto rounded-xl bg-primary shadow-xs ring-1 ring-secondary ring-inset md:block">
+                    {/* Desktop.
+                        O `relative` é o conserto de um defeito medido, não enfeite: a tabela tem
+                        `min-w-[56rem]` (896 px) e na OS de 1280 px ela vive numa coluna de 596, logo
+                        rola DENTRO deste `overflow-x-auto`. O `<th>` de ações carrega um
+                        `<span class="sr-only">`, e `sr-only` é `position: absolute`. Sem nenhum
+                        ancestral posicionado, o bloco contêiner desse span era o `<html>`: ele era
+                        colocado em coordenada de DOCUMENTO (x = 1360), escapava do rolador e
+                        esticava a página — 80 px de rolagem horizontal em 1280 px, medidos.
+                        `overflow` sem `position` é a armadilha; um rolador tem de ser bloco
+                        contêiner, senão qualquer absoluto de dentro (sr-only, selo, dica) vaza.
+                        Esconder o span devolveria 1280 px também, mas ao custo de deixar a coluna de
+                        ações SEM nome acessível — conserto de layout não se paga com acessibilidade. */}
+                    <div className="relative hidden overflow-x-auto rounded-xl bg-primary shadow-xs ring-1 ring-secondary ring-inset md:block">
                         <table className="w-full min-w-[56rem] border-collapse text-left">
                             <thead>
                                 <tr className="border-b border-secondary bg-secondary">

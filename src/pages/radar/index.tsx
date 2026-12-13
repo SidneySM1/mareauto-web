@@ -507,7 +507,19 @@ export default function RadarPage() {
 
     // ── Deck ───────────────────────────────────────────────────────────────
     return (
-        <div className="flex h-dvh overflow-hidden bg-primary">
+        <div
+            data-testid="radar-raiz"
+            // `h-dvh` AQUI É O QUE SUSTENTA A TELA, e isto foi medido em 13/12/2026 antes de
+            // mexer. A suspeita registrada no plano era a oposta — que este `h-dvh` com
+            // `overflow-hidden` fosse a causa da piora em 390 px. Trocar por `h-full` foi
+            // tentado e MEDIDO: o `<main>` do layout é `flex-1` numa coluna `min-h-dvh`, não
+            // oferece altura definida, e a porcentagem cai em `auto` até o fim da cadeia —
+            // deck, item e cartão viraram conteúdo. Cada cartão passou de 733 para 6774 px, a
+            // foto para 2710, e o deck deixou de rolar por dentro: a tela inteira virou uma
+            // coluna de 67 mil px. Esta é a única altura definida da cadeia; quem tirar precisa
+            // dar outra no lugar.
+            className="flex h-dvh overflow-hidden bg-primary"
+        >
             {/* Painel de filtros (só desktop, TELAS §5.1) */}
             <aside className="hidden w-60 shrink-0 flex-col gap-4 border-r border-secondary p-4 lg:flex">
                 <h1 className="text-lg font-semibold">
@@ -589,7 +601,7 @@ export default function RadarPage() {
             </aside>
 
             {/* Palco do deck */}
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div data-testid="radar-palco" className="flex min-w-0 flex-1 flex-col">
                 {cabecalho}
                 {banners}
 
@@ -606,7 +618,26 @@ export default function RadarPage() {
                         >
                             {(cartao, indice) => (
                                 <div className={cx("flex h-full items-center justify-center lg:px-6 lg:py-4", reduzirMovimento && "h-auto")}>
-                                    <div className="w-full lg:max-w-120">
+                                    {/* `h-full` AQUI TAMBÉM — e isto é o conserto de 13/12/2026.
+                                        Esta caixa era só `w-full`, sem altura. O `h-full` do
+                                        `<article>` lá dentro resolvia contra ela, e porcentagem
+                                        contra altura indefinida vira `auto`: o cartão passava a
+                                        medir o próprio CONTEÚDO. Medido em 390 px: os 10 cartões
+                                        da fila deram 544, 604, 611, 619, 624, 639, 650, 653, 694
+                                        e 733 px — dez alturas diferentes, porque a foto também
+                                        caía em `auto` e assumia a proporção do arquivo (193 a
+                                        382 px). Num celular de 640 px de altura o item do deck
+                                        tem 580, e OITO dos dez cartões eram mais altos que isso:
+                                        o rodapé de Pular/Match ia para 76 px abaixo da dobra, e
+                                        o `snap-mandatory` não deixa parar no meio — o botão
+                                        ficava inalcançável. Com altura definida aqui, o cartão
+                                        mede o espaço que tem, a foto volta a ser 2/5 dele e o
+                                        rodapé não sai da tela.
+
+                                        `lg:h-auto` porque no desktop quem manda é
+                                        `lg:max-h-[85vh]` do cartão, dentro do `lg:py-4` desta
+                                        caixa; ali `h-full` transbordaria o padding. */}
+                                    <div className={cx("w-full lg:max-w-120", !reduzirMovimento && "h-full lg:h-auto")}>
                                         <RadarCard
                                             cartao={cartao}
                                             ativo={indice === ativo}

@@ -332,7 +332,12 @@ export function EditorDeOrcamento({ osId, compact }: EditorDeOrcamentoProps) {
                         {quote.motivoRecusaRotulo && <span className="text-sm text-error-primary">Recusado: {quote.motivoRecusaRotulo}</span>}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    {/* `linha-de-filtros` (CONTEXTO §5.4): medido em 390 px, o `Select size="sm"`
+                        saía 326×36 px e o vizinho ficava a 25 px de centro a centro — abaixo dos
+                        44 px que dariam isenção de espaçamento, ou seja, dois alvos pequenos e
+                        colados. A classe impõe 2,75rem a todo controle da linha e o `gap-y-3`
+                        separa as linhas quando ela quebra. */}
+                    <div className="linha-de-filtros flex flex-wrap items-center gap-x-2 gap-y-3">
                         {opcoesDeVersao.length > 1 && (
                             <Select size="sm" hideLabel label="Versão do orçamento" options={opcoesDeVersao} value={versaoVista} onChange={setVersaoVista} />
                         )}
@@ -351,7 +356,10 @@ export function EditorDeOrcamento({ osId, compact }: EditorDeOrcamentoProps) {
                     <p className="text-sm text-warning-primary">
                         Este orçamento venceu. Renove a validade, faça uma nova versão ou libere o veículo sem serviço.
                     </p>
-                    <div className="flex flex-wrap gap-2">
+                    {/* Mesmo conserto da barra de inserir itens, logo abaixo, pelo mesmo motivo
+                        medido: `size="sm"` dá 36 px e `gap-2` cola as linhas quando a barra quebra
+                        em 390 px. Estas duas são as saídas de um orçamento VENCIDO (ORC-04). */}
+                    <div className="linha-de-filtros flex flex-wrap gap-x-2 gap-y-3">
                         <Button
                             size="sm"
                             color="secondary"
@@ -372,7 +380,17 @@ export function EditorDeOrcamento({ osId, compact }: EditorDeOrcamentoProps) {
             {!emLeitura && (
                 <div className="flex flex-col gap-3">
                     <CatalogSearch autoFocus={!compact} onPick={inserirDoCatalogo} />
-                    <div className="flex flex-wrap gap-2">
+                    {/* A BARRA DE AÇÕES QUEBRA EM 390 px, e quebrar sem folga é o defeito.
+                        Medido: "Serviço de terceiro" saía com 36 px e "Sugerir itens" com 40 (ele é
+                        `size="md"`, os vizinhos `size="sm"` — o padrão §5.4 de alturas divergentes),
+                        e o vizinho mais próximo ficava a 35,9 e 39 px de centro a centro. Ou seja:
+                        quatro botões não caibam numa linha de 358 px, a barra virou três linhas, e
+                        com `gap-2` (8 px) as linhas ficaram ENCOSTADAS. Não é só tamanho.
+                        `linha-de-filtros` é a regra do projeto para "uma altura só" — 2,75rem em
+                        todo controle da linha (`globals.css:332`), que é também o alvo mínimo de
+                        toque — e o `gap-y-3` dá os 12 px que separam uma linha da outra: 56 px de
+                        centro a centro, contra os 36 de antes. */}
+                    <div className="linha-de-filtros flex flex-wrap gap-x-2 gap-y-3">
                         <Button size="sm" color="secondary" iconLeading={Plus} onClick={() => setAvulsoAberto(true)}>
                             Item avulso
                         </Button>
@@ -562,7 +580,10 @@ export function DescontoDoOrcamento({
                     oficina é {limite.limiteDescontoDaOficina.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} %).
                 </p>
             )}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            {/* `linha-de-filtros` (CONTEXTO §5.4) é o caso exato desta linha: dois campos
+                `size="sm"` e dois botões `size="md"` lado a lado, todos em 40 px, medidos em
+                390 px. A classe iguala os quatro em 44, que é o alvo mínimo de toque. */}
+            <div className="linha-de-filtros flex flex-col gap-3 sm:flex-row sm:items-end">
                 <PercentInput
                     label="Em %"
                     size="sm"

@@ -95,12 +95,19 @@ export function MoneyInput({
                 <span aria-hidden="true" className="shrink-0 text-md text-tertiary">
                     R$
                 </span>
+                {/* `h-full` NÃO é enfeite: é o alvo de toque.
+                    Medido em 390 px e conferido com toque: o `<input>` media 24 px de altura dentro
+                    de uma caixa VISÍVEL de 40/44 px — os ~8 px de cima e de baixo eram área morta, e
+                    clicar 3 px dentro da borda da caixa não dava foco ao campo em 7 de 7 tentativas.
+                    Não era régua errada: o alvo nunca foi ampliado. O pai tem altura definida
+                    (`h-10`/`h-11`) e `items-center`, então o `h-full` faz o campo ocupar a caixa
+                    inteira e a borda visível passa a ser a borda clicável. */}
                 <AriaInput
                     inputMode="decimal"
                     autoFocus={autoFocus}
                     aria-label={!label ? props["aria-label"] : undefined}
                     placeholder={placeholder}
-                    className="min-w-0 flex-1 bg-transparent text-md text-primary tabular-nums outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-disabled"
+                    className="h-full min-w-0 flex-1 bg-transparent text-md text-primary tabular-nums outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-disabled"
                 />
                 {suffix && (
                     <span aria-hidden="true" className="shrink-0 text-sm text-tertiary">

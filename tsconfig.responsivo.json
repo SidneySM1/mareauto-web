@@ -1,0 +1,30 @@
+{
+    // Terceiro projeto do `tsc -b`, só para a suíte de responsividade.
+    //
+    // Sem ele a pasta `responsivo/` não seria checada por NINGUÉM: `tsconfig.app.json` inclui
+    // apenas `src`, e `tsconfig.node.json` apenas `vite.config.ts`. Código de teste que não tipa
+    // é código que quebra quando alguém mexe no formato dos dados colhidos — e é justamente o que
+    // esta suíte existe para evitar em outro lugar.
+    //
+    // `lib` com DOM porque `auxiliares/coleta.ts` roda DENTRO do navegador (vai como função para
+    // o `page.evaluate`), e ES2023 porque o resto roda em Node 24.
+    "compilerOptions": {
+        "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.responsivo.tsbuildinfo",
+        "target": "ES2022",
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "types": ["node"],
+        "skipLibCheck": true,
+        "allowImportingTsExtensions": true,
+        "isolatedModules": true,
+        "moduleDetection": "force",
+        "noEmit": true,
+        "strict": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "noUncheckedSideEffectImports": true
+    },
+    "include": ["responsivo"]
+}

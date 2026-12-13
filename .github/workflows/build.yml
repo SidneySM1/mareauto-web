@@ -34,6 +34,15 @@ jobs:
     name: Tipos, testes e build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # O `npm ci` instala as devDependencies, e o postinstall do @playwright/test baixa ~150 MB de
+    # Chromium. Este job roda `vitest`, que NÃO usa navegador — a suíte de responsividade
+    # (`npm run responsivo`) é local, por decisão registrada em docs/CONTEXTO.md. Baixar aqui só
+    # acrescenta um minuto e mais um jeito de o build falhar por motivo alheio ao código.
+    #
+    # Quando a responsividade entrar no CI, este job NÃO é o lugar: ela precisa da stack no ar, e
+    # vira um job próprio com `npx playwright install --with-deps chromium`.
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

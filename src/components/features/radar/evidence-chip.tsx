@@ -39,9 +39,15 @@ export function EvidenceChip({ sinal, onAbrirOs, className }: EvidenceChipProps)
                 onClick={() => setAberto(true)}
                 aria-label={`Ver de onde veio: ${sinal.label}`}
                 className={cx(
-                    // min-h-9 e não 11: o chip é informação, não ação principal — mas ainda é
-                    // tocável com o dedo sujo de graxa porque a área inclui o padding horizontal.
-                    "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium whitespace-nowrap ring-1 ring-inset outline-focus-ring transition hover:bg-primary_hover focus-visible:outline-2",
+                    // 44 PX, COMO TODO ALVO DE TOQUE (CONTEXTO §5.3) — e não os 36 de antes.
+                    //
+                    // O comentário que estava aqui dizia que 36 px bastava "porque o chip é
+                    // informação, não ação principal". Não basta: medido em 390 px, este botão
+                    // deu 228×36 em cada cartão da fila, e o mínimo do projeto é 44. O chip é a
+                    // resposta para "como você sabe?" — quem toca nele está decidindo se liga
+                    // para o cliente, no pátio, com a mão suja. Os 8 px que faltavam saem do
+                    // corpo do cartão, que é `flex-1` e cede.
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium whitespace-nowrap ring-1 ring-inset outline-focus-ring transition hover:bg-primary_hover focus-visible:outline-2",
                     RADAR_EVIDENCE_COLORS[sinal.priority],
                     className,
                 )}

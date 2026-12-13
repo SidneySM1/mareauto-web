@@ -72,8 +72,12 @@ export function AuditoriaTabela({ itens, timezone, expandidoId, onExpandir, onAb
                 )}
             </MobileList>
 
-            {/* ── Desktop: tabela com linha expansível ── */}
-            <div className="hidden overflow-x-auto md:block">
+            {/* ── Desktop: tabela com linha expansível ──
+                `relative` pelo mesmo motivo medido em `quote-table.tsx`: o `caption` e o `<th>` de
+                detalhe usam `sr-only`, que é `position: absolute`. Rolador sem `position` não é bloco
+                contêiner, e o absoluto de dentro é posicionado em coordenada de DOCUMENTO — escapa do
+                `overflow-x-auto` e estica a página de lado. */}
+            <div className="relative hidden overflow-x-auto md:block">
                 <table className="w-full">
                     <caption className="sr-only">Registros de auditoria, do mais recente para o mais antigo</caption>
                     <thead className="border-b border-secondary bg-secondary">

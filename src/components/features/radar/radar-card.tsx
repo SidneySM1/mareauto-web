@@ -167,10 +167,15 @@ export function RadarCard({
             )}
         >
             {/* ── Metade superior: a foto do modelo ───────────────────────── */}
-            {/* 42% DO CARTÃO, não 42% da tela. Com `42dvh` a foto era medida contra o viewport
+            {/* 40% DO CARTÃO, não 40% da tela. Com `42dvh` a foto era medida contra o viewport
                 enquanto o cartão passava a medir o espaço do deck — proporções diferentes, e no
-                celular a foto comia mais da metade do que sobrava para o texto. A porcentagem
-                resolve contra o cartão, que tem altura definida (`h-full`). */}
+                celular a foto comia mais da metade do que sobrava para o texto.
+
+                A porcentagem só resolve se o CARTÃO tiver altura definida, e isso depende de
+                quem o embrulha: até 13/12/2026 a caixa do deck era `w-full` sem altura, o
+                `h-full` do `<article>` caía em `auto` e esta linha caía junto — a foto passava a
+                assumir a proporção do arquivo (medidos 193 a 382 px em 390 px de largura, um
+                valor por carro). Ver o comentário em `pages/radar/index.tsx`. */}
             <div className={cx("relative shrink-0 overflow-hidden bg-secondary", deck ? "h-2/5 min-h-45 lg:h-64" : "h-36")}>
                 {veiculo?.imagemUrl && imagemOk !== "falhou" && (
                     <img
@@ -228,7 +233,11 @@ export function RadarCard({
             </div>
 
             {/* ── Corpo ──────────────────────────────────────────────────── */}
-            <div className={cx("flex min-h-0 flex-1 flex-col gap-2.5 px-4", deck ? "pt-1 pb-2" : "py-3")}>
+            {/* `min-h-0 flex-1 overflow-hidden`: quando o espaço aperta (celular curto, barra de
+                endereço aberta), é o CORPO que cede. A foto tem piso (`min-h-45`) e o rodapé é
+                `shrink-0` — sem o `min-h-0` o corpo se recusaria a encolher abaixo do conteúdo e
+                empurraria o rodapé de ações para fora da tela, que é o defeito que isto evita. */}
+            <div className={cx("flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden px-4", deck ? "pt-1 pb-2" : "py-3")}>
                 {/* `text-radar` recorta o degradê no texto: é o único lugar do corpo com cor de marca. */}
                 <h2 className={cx("text-radar font-semibold", deck ? "text-xl lg:text-2xl" : "text-md")}>{cartao.headline}</h2>
 
@@ -268,7 +277,19 @@ export function RadarCard({
                             <button
                                 type="button"
                                 onClick={abrirFoco}
-                                className="shrink-0 text-sm font-medium text-brand-secondary outline-focus-ring focus-visible:outline-2"
+                                // ALVO DE 44 PX SEM GASTAR 44 PX DE CARTÃO (CONTEXTO §5.3).
+                                //
+                                // Medido em 390 px: este botão tinha 58×20, e 20 px é metade do
+                                // mínimo que o projeto exige para dedo. Crescer a linha custaria
+                                // 24 px de altura em cada um dos dez cartões, tirados da foto e
+                                // da descrição — num celular de 640 px o cartão não tem esses
+                                // 24 px para dar. `min-h-11` com `-my-3` resolve as duas coisas:
+                                // a CAIXA do botão fica com 44 px (é ela que o dedo acerta e é
+                                // ela que a régua mede), e a margem negativa devolve os 24 px ao
+                                // fluxo, então a linha continua com 20 px de altura. Dá para
+                                // fazer porque a coluna à direita desta linha está vazia: o
+                                // trilho de chips abaixo termina muito antes desta borda.
+                                className="-my-3 flex min-h-11 shrink-0 items-center px-1 text-sm font-medium text-brand-secondary outline-focus-ring focus-visible:outline-2"
                             >
                                 Ver mais
                             </button>
@@ -302,6 +323,7 @@ export function RadarCard({
 
             {/* ── Rodapé de ações ────────────────────────────────────────── */}
             <footer
+                data-testid="radar-acoes"
                 className={cx(
                     "shrink-0 border-t border-secondary bg-primary px-4 pt-3",
                     deck ? "pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "mt-auto pb-3",

@@ -86,12 +86,12 @@ export default function InicioPage() {
 
             {painel.isPending && !dados && (
                 <div className="flex flex-col gap-4">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {[0, 1, 2, 3].map((i) => (
                             <SkeletonCard key={i} lines={1} />
                         ))}
                     </div>
-                    <div className="grid gap-4 lg:grid-cols-12">
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                         <SkeletonCard lines={5} className="lg:col-span-7" />
                         <SkeletonCard lines={4} className="lg:col-span-5" />
                     </div>
@@ -127,15 +127,21 @@ export default function InicioPage() {
 
                     {/* Comercial: funil da semana + fila de contatos dele (TELAS §3.2). */}
                     {!doMecanico && dados.funilRadar?.disponivel && dados.osEmContato && (
-                        <div className="grid gap-4 lg:grid-cols-12">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                             <FunilMini etapas={dados.funilRadar.etapas} className="lg:col-span-5" />
                             <OsEmContato itens={dados.osEmContato} aviso={avisos.osEmContato} className="lg:col-span-7" />
                         </div>
                     )}
 
-                    {/* Painel: atenção (7 col) + agenda e Radar (5 col) — TELAS §3.2 em 1280 px. */}
+                    {/* Painel: atenção (7 col) + agenda e Radar (5 col) — TELAS §3.2 em 1280 px.
+                        O `grid-cols-1` do celular não é enfeite: sem ele a grade cai na faixa
+                        IMPLÍCITA `auto`, que nunca encolhe abaixo do min-content dos filhos. Medido
+                        em 390 px: a lista de atenção dava 388,875 px de min-content dentro de um pai
+                        de 358, e a PÁGINA rolava 15 px de lado. `grid-cols-1` é
+                        `repeat(1, minmax(0, 1fr))` — o `minmax(0, …)` é o que autoriza a faixa a ir
+                        abaixo do min-content e deixar o `truncate` de dentro fazer o trabalho dele. */}
                     {!doMecanico && (
-                        <div className="grid gap-4 lg:grid-cols-12">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                             <AttentionList itens={dados.atencao} aviso={avisos.atencao} className="lg:col-span-7" />
                             <div className="flex flex-col gap-4 lg:col-span-5">
                                 {dados.agendaHoje && (

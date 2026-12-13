@@ -89,7 +89,15 @@ export function TotalsBar({ totals, actions, status, showApproved, sticky = true
                 </dl>
             </div>
 
-            <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+            {/* A linha de total + ações TEM de poder quebrar.
+                Medido em 1280×800 na aba de orçamento: a `TotalsBar` não ocupa a tela, ela vive na
+                coluna de 596 px que a OS dá no desktop, e as três ações do balcão ("Pedir
+                autorização", "Aprovar no balcão", "Enviar para aprovação") são `size="lg"` com
+                `whitespace-nowrap` — min-content de 761,6 px. Sem `flex-wrap` a linha não tinha para
+                onde ir: saiu 141,6 px fora do pai e passou a cobrir 121,6×44 px do `<aside>`
+                "Últimos acontecimentos". O `min-w-0` vai junto porque item de flex tem
+                `min-width: auto` por padrão, e sem ele o grupo de ações continuaria empurrando. */}
+            <div className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:px-6">
                 <div className="flex items-center justify-between gap-3 lg:justify-start lg:gap-4">
                     <div className="flex flex-col">
                         <span className="text-xs text-tertiary">Total</span>
@@ -107,7 +115,7 @@ export function TotalsBar({ totals, actions, status, showApproved, sticky = true
                     </button>
                 </div>
 
-                {actions && <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">{actions}</div>}
+                {actions && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">{actions}</div>}
             </div>
         </div>
     );

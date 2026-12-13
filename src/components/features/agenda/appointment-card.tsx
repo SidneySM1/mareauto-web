@@ -35,7 +35,10 @@ export function AppointmentCard({ agendamento: a, onClick, compact, heightPx, cl
             type="button"
             onClick={onClick ? () => onClick(a) : undefined}
             style={estilo}
-            aria-label={`${a.inicio} — ${a.cliente.nome}, ${a.motivo}`}
+            // O status entra no nome acessível porque o selo dele TRUNCA na coluna da semana (ver
+            // abaixo) e o popover não o repete. Sem isto a situação do agendamento existiria só na
+            // cor do selo, que leitor de tela não lê.
+            aria-label={`${a.inicio} — ${a.cliente.nome}, ${a.motivo}. ${a.statusRotulo}`}
             className={cx(
                 "group flex w-full flex-col gap-1 overflow-hidden rounded-lg border border-secondary bg-primary p-2 text-left",
                 "transition hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
@@ -45,8 +48,20 @@ export function AppointmentCard({ agendamento: a, onClick, compact, heightPx, cl
                 className,
             )}
         >
+            {/* O SELO TRUNCA, como todo o resto deste card — e esse é o conserto.
+                Medido na coluna da semana em 390 px: "Confirmado" saía CORTADO em 47,8 px, fatiado
+                no meio da palavra pelo `overflow-hidden` do card, sem reticências e sem a borda
+                arredondada do lado direito. A coluna da semana tem ~85 px (`min-w-[640px]` dividido
+                por sete) e a hora já come metade: nenhum selo de status cabe inteiro ali, então
+                truncar é a política declarada deste arquivo, não uma desistência.
+                Por que `min-w-0 truncate` e não `shrink-0`: `shrink-0` manda o selo não encolher, e
+                aí quem corta é o pai, no lugar errado e sem aviso. O `Badge` é `flex` com
+                `size-max`, então o `truncate` vai no `<span>` de dentro (text-overflow não
+                ellipsiza item anônimo de flex) e o `min-w-0` nos dois autoriza a encolher abaixo do
+                min-content. A borda arredondada fica inteira porque agora é o selo que se ajusta.
+                A hora é o que identifica o card e ganha `shrink-0`: ela nunca pode ser a cortada. */}
             <span className="flex items-center gap-2">
-                <span className={cx("flex items-center gap-1 font-semibold text-primary", compact ? "text-xs" : "text-sm")}>
+                <span className={cx("flex shrink-0 items-center gap-1 font-semibold text-primary", compact ? "text-xs" : "text-sm")}>
                     <Clock className={cx("shrink-0 text-fg-quaternary", compact ? "size-3" : "size-3.5")} />
                     {a.inicio}
                 </span>
@@ -54,16 +69,16 @@ export function AppointmentCard({ agendamento: a, onClick, compact, heightPx, cl
                 {/* Pedido do link à espera da recepção: o selo tem de competir com o status, porque
                     é ação pendente — alguém precisa confirmar com o cliente (AGE-06). */}
                 {a.pedidoPublico && a.status === "Scheduled" && (
-                    <Badge size="sm" color="warning" className="ml-auto shrink-0">
-                        {compact ? "Pelo link" : "Pedido pelo link"}
+                    <Badge size="sm" color="warning" className="ml-auto min-w-0">
+                        <span className="min-w-0 truncate">{compact ? "Pelo link" : "Pedido pelo link"}</span>
                     </Badge>
                 )}
                 <Badge
                     size="sm"
                     color={appointmentStatusColor(a.status)}
-                    className={cx("shrink-0", !(a.pedidoPublico && a.status === "Scheduled") && "ml-auto")}
+                    className={cx("min-w-0", !(a.pedidoPublico && a.status === "Scheduled") && "ml-auto")}
                 >
-                    {a.statusRotulo}
+                    <span className="min-w-0 truncate">{a.statusRotulo}</span>
                 </Badge>
             </span>
 
@@ -120,6 +135,11 @@ export function AppointmentCard({ agendamento: a, onClick, compact, heightPx, cl
  *
  * Não repete o que o card já mostra inteiro (hora e status), porque popover que repete o card não
  * ensina nada — só tapa a tela.
+ *
+ * RESSALVA MEDIDA (13/12/2026): na coluna da SEMANA o selo de status também trunca — "Confirmado"
+ * não cabe em ~85 px ao lado da hora. Hoje o status truncado sobrevive na COR do selo e no
+ * `aria-label` do card. Trazer o status para esta ficha é decisão de produto (muda o que a tela
+ * mostra), e está relatada em vez de decidida aqui.
  */
 function FichaDoAgendamento({ agendamento: a }: { agendamento: Agendamento }) {
     const telefone = a.cliente.telefone ?? a.cliente.telefoneMascarado;

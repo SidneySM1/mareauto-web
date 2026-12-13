@@ -75,9 +75,12 @@ export function ListaShell({
                         }
                     >
                         <SearchLg className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                        {/* `h-full` pelo mesmo motivo medido em `money-input.tsx`: a caixa é de
+                            44 px e o `<input>` sozinho mede 24 — sem isso, clicar perto da borda da
+                            caixa não dá foco ao campo. */}
                         <AriaInput
                             placeholder={buscaPlaceholder}
-                            className="min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder"
+                            className="h-full min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder"
                         />
                     </AriaGroup>
                 </AriaTextField>

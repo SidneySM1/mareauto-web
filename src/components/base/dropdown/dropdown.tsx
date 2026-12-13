@@ -177,9 +177,23 @@ const DropdownDotsButton = (props: AriaButtonProps & RefAttributes<HTMLButtonEle
             // iguais, sem como saber qual pertence a qual garantia.
             aria-label="Abrir menu"
             {...props}
+            // O ALVO DE TOQUE É DO COMPONENTE, não do chamador.
+            // Medido em 390 px: o botão saía 20×20 px — o tamanho cru do ícone `size-5`, sem
+            // padding e sem mínimo — em `/os`, `/os/{id}` e na aba de orçamento. O mínimo do
+            // projeto é 44 px (`docs/CONTEXTO.md:146`). Dos nove chamadores, só três lembraram de
+            // dar tamanho; deixar isso com quem chama garante que o próximo esqueça também.
+            //
+            // `min-h-11 min-w-11` e não `size-11`: mínimo não conflita com quem já deu tamanho, e
+            // os três que deram continuam valendo — `size-14` do pátio, `min-h-14` do deck do
+            // Radar, `size-11` de RowActions e da Equipe. Com `size-11` o `min-h-14` do Radar e a
+            // altura fixa de 44 px brigariam pelo mesmo botão.
+            //
+            // `inline-flex` e não `flex`: `display: flex` torna o botão bloco, e num `<td>` ou numa
+            // célula de kanban ele esticaria para a largura inteira da célula. O `inline-flex`
+            // continua shrink-to-fit e só centra o ícone dentro dos 44 px.
             className={(state) =>
                 cx(
-                    "cursor-pointer rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear",
+                    "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear",
                     (state.isPressed || state.isHovered) && "text-fg-quaternary_hover",
                     (state.isPressed || state.isFocusVisible) && "outline-2 outline-offset-2",
                     typeof props.className === "function" ? props.className(state) : props.className,

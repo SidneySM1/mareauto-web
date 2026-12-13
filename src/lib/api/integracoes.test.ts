@@ -21,15 +21,20 @@ describe("providers de integração", () => {
     // novo sem rótulo ou sem ícone já não compila — mas provider novo que ninguém montou na tela
     // compila e some. Esta contagem obriga quem acrescentou a passar por aqui.
     //
-    // Voltou a 11 em 13/12/2026: `meta` ENTROU e SAIU no mesmo dia, e a saída é a decisão que
-    // vale. O WhatsApp oficial é da PLATAFORMA — um número, templates aprovados uma vez — e
-    // configurá-lo pede id de número, token de sistema, app secret e verify token. Ninguém numa
-    // oficina faz isso, e oferecer a opção é pior que não oferecer. As credenciais passaram para
-    // o ambiente do servidor. A `uazapi` ficou porque é o oposto: sessão e grupo são de cada
-    // oficina.
-    it("são exatamente os 11 cards da tela", () => {
-        expect(INTEGRATION_PROVIDERS).toHaveLength(11);
-        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(11);
+    // Foram 11 até 13/12/2026, quando `storage` e `email` saíram pelo mesmo motivo que a `meta`
+    // (que entrou e saiu no mesmo dia): são da PLATAFORMA, não da oficina. Configurar bucket pede
+    // usuário IAM e política; e-mail pede domínio verificado no SES; o WhatsApp oficial pede id de
+    // número, token de sistema, app secret e verify token. Ninguém numa oficina mecânica faz nada
+    // disso — e oferecer a opção é pior que não oferecer, porque até alguém preencher o sistema
+    // fica sem foto e sem convite. As credenciais passaram para o ambiente do servidor (`Aws__*`,
+    // `Meta__*`). A `uazapi` ficou porque é o oposto: sessão e grupo são de cada oficina.
+    //
+    // O número exato está aqui de propósito: card novo sem decisão explícita faz este teste falhar.
+    it("são exatamente os 9 cards da tela", () => {
+        expect(INTEGRATION_PROVIDERS).toHaveLength(9);
+        expect(new Set(INTEGRATION_PROVIDERS).size).toBe(9);
+        expect(INTEGRATION_PROVIDERS).not.toContain("storage");
+        expect(INTEGRATION_PROVIDERS).not.toContain("email");
     });
 
     it("todos têm rótulo em pt-BR", () => {

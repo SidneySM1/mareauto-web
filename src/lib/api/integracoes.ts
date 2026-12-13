@@ -8,7 +8,15 @@
 import { type ApiOptions, request } from "./client";
 import type { IntegrationStatus } from "./types";
 
-/** Os 11 cards da tela (INTEGRACOES §0). */
+/**
+ * Os 9 cards da tela (INTEGRACOES §0).
+ *
+ * `storage` e `email` SAÍRAM em 13/12/2026, pelo mesmo motivo que tirou a Meta: são da
+ * PLATAFORMA, não da oficina. Configurar bucket pede usuário IAM e política; configurar e-mail
+ * pede domínio verificado no SES. Ninguém numa oficina mecânica faz isso — e enquanto não
+ * fizesse, o sistema ficaria sem foto e sem convite de equipe. Agora os dois vêm do ambiente
+ * (`Aws__*`), e o backend nem serve mais esses provedores.
+ */
 export const INTEGRATION_PROVIDERS = [
     "uazapi",
     "kyllm",
@@ -16,8 +24,6 @@ export const INTEGRATION_PROVIDERS = [
     "fipe",
     "images",
     "pix",
-    "storage",
-    "email",
     "webhooks",
     "webpush",
     "fiscal",

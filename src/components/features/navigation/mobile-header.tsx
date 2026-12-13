@@ -23,7 +23,12 @@ export function MobileHeader({ onOpenMenu, onOpenSearch, canCreate, className }:
             <button type="button" aria-label="Abrir menu" onClick={onOpenMenu} className={ICON_BUTTON}>
                 <Menu01 className="size-6" />
             </button>
-            <Link to="/" aria-label="Início" className="flex min-w-0 flex-1 items-center">
+            {/* `h-full`: o link da marca é o atalho para o Início, e medido em 390 px ele saía com
+                182×32 px — a altura do SVG, não a do header. O header tem `h-14` (56 px), então
+                esticar o link na altura dá um alvo de 56 px sem mudar nada do desenho: a logo
+                continua centrada, só a área clicável deixa de ser menor que o mínimo de 44 px
+                (`docs/CONTEXTO.md:146`). Os outros alvos da barra já são `size-11`. */}
+            <Link to="/" aria-label="Início" className="flex h-full min-w-0 flex-1 items-center">
                 <BrandLogo />
             </Link>
             <NotificationBell />

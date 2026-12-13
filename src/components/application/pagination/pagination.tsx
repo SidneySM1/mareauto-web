@@ -9,6 +9,20 @@ import { Select } from "@/components/base/select/select";
 import { cx } from "@/utils/cx";
 import { Pagination } from "./pagination-base";
 
+/**
+ * Os alvos da paginação em 390 px.
+ *
+ * Medido na pilha Docker local: `Button size="sm"` SÓ COM ÍCONE (o rótulo "Anterior"/"Próxima" é
+ * `max-md:hidden`) saía com 52×36 px — 8 px abaixo do mínimo de 44 px do projeto
+ * (`docs/CONTEXTO.md:146`). A paginação é o rodapé de treze telas; errar o toque aqui recarrega a
+ * lista na página errada.
+ *
+ * `min-h-11 min-w-11` e não `size="md"`: mínimo não muda o padding nem o tamanho do ícone, então o
+ * rodapé continua com o mesmo peso visual no desktop. Os NÚMEROS de página (`size-9`) ficam como
+ * estão de propósito: eles são `md:flex`, ou seja, não existem em 390 px.
+ */
+const ALVO_DE_TOQUE = "min-h-11 min-w-11";
+
 const PaginationItem = ({ value, isCurrent }: { value: number; isCurrent: boolean }) => (
     <Pagination.Item
         value={value}
@@ -101,12 +115,13 @@ export const PaginationCardAdvanced = ({ page = 1, total = 1, className, onPageC
                         iconLeading={ChevronLeftDouble}
                         color="secondary"
                         size="sm"
+                        className={ALVO_DE_TOQUE}
                         aria-label="Primeira página"
                         isDisabled={page === 1}
                         onClick={() => onPageChange?.(1)}
                     />
                     <Pagination.PrevTrigger asChild>
-                        <Button iconLeading={ChevronLeft} color="secondary" size="sm" aria-label="Página anterior" />
+                        <Button iconLeading={ChevronLeft} color="secondary" size="sm" className={ALVO_DE_TOQUE} aria-label="Página anterior" />
                     </Pagination.PrevTrigger>
                 </div>
 
@@ -134,12 +149,13 @@ export const PaginationCardAdvanced = ({ page = 1, total = 1, className, onPageC
 
                 <div className="flex gap-2">
                     <Pagination.NextTrigger asChild>
-                        <Button iconLeading={ChevronRight} color="secondary" size="sm" aria-label="Próxima página" />
+                        <Button iconLeading={ChevronRight} color="secondary" size="sm" className={ALVO_DE_TOQUE} aria-label="Próxima página" />
                     </Pagination.NextTrigger>
                     <Button
                         iconLeading={ChevronRightDouble}
                         color="secondary"
                         size="sm"
+                        className={ALVO_DE_TOQUE}
                         aria-label="Última página"
                         isDisabled={page === total}
                         onClick={() => onPageChange?.(total)}
@@ -156,7 +172,7 @@ export const PaginationCardDefault = ({ page = 1, total = 1, className, onPageCh
         <Pagination.Root page={page} total={total} onPageChange={onPageChange} className="flex items-center gap-3">
             <div className="flex flex-1">
                 <Pagination.PrevTrigger asChild>
-                    <Button iconLeading={ArrowLeft} color="secondary" size="sm">
+                    <Button iconLeading={ArrowLeft} color="secondary" size="sm" className={ALVO_DE_TOQUE}>
                         <span className="max-md:hidden">Anterior</span>
                     </Button>
                 </Pagination.PrevTrigger>
@@ -186,7 +202,7 @@ export const PaginationCardDefault = ({ page = 1, total = 1, className, onPageCh
             <div className="flex flex-1 items-center justify-end gap-3">
                 <PageSizeSelect pageSize={pageSize} onPageSizeChange={onPageSizeChange} />
                 <Pagination.NextTrigger asChild>
-                    <Button iconTrailing={ArrowRight} color="secondary" size="sm">
+                    <Button iconTrailing={ArrowRight} color="secondary" size="sm" className={ALVO_DE_TOQUE}>
                         <span className="max-md:hidden">Próxima</span>
                     </Button>
                 </Pagination.NextTrigger>

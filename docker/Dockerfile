@@ -7,6 +7,11 @@
 # `npm install`, que é o passo caro.
 FROM node:24-alpine AS build
 WORKDIR /src
+# O `npm ci` instala TAMBÉM as devDependencies, e uma delas é o @playwright/test (suíte de
+# responsividade, pasta `responsivo/`). O postinstall dele baixa o Chromium, que não tem binário
+# para musl (Alpine) e seria inútil numa imagem que só roda `vite build`. Sem esta variável o
+# build QUEBRA ao instalar as dependências — e esta é a imagem que vai para produção.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY . ./

@@ -3,7 +3,10 @@
 // É a parte mais "aplicativo" do sistema, e também a mais fácil de errar. O que este componente
 // resolve, e por que cada coisa está aqui:
 //
-// · `snap-y snap-mandatory` + `h-dvh` por cartão = um por tela, no gesto que todo mundo já conhece.
+// · `snap-y snap-mandatory` + `h-full` por cartão = um por tela, no gesto que todo mundo já conhece.
+//   `h-full` E NÃO `h-dvh`: o deck não ocupa o viewport, ocupa o que sobra depois do cabeçalho e
+//   dos banners — este comentário dizia "h-dvh por cartão" sobre código que usa `h-full` desde
+//   12/12/2026, e foi corrigido em 13/12 junto com `docs/CONTEXTO.md` §5.3.
 //   `overscroll-contain` evita que o deck arraste a página atrás dele.
 // · SEM SWIPE HORIZONTAL (TELAS §5.3). Deslizar para o lado mandaria mensagem a um cliente por
 //   engano, com a mão suja de graxa. Pular é explícito, num botão.

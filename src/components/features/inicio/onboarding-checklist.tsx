@@ -72,12 +72,18 @@ export function OnboardingChecklist({ boasVindas, usuarioId, className }: Onboar
                         {feitos} de {total} prontos. {proximo ? `Próximo: ${proximo.rotulo}.` : "Tudo pronto!"}
                     </p>
                 </div>
+                {/* `ButtonUtility size="xs"` é ícone `size-4` com `p-1.5`: 28×28 px, medidos em
+                    390 px. O mínimo do projeto é 44 (`docs/CONTEXTO.md:146`), e este é o botão que
+                    FECHA o bloco — errar o toque aqui não tem desfazer visível, o checklist
+                    simplesmente some. `min-h-11 min-w-11` amplia o alvo sem mudar o desenho: o
+                    ícone continua `size-4`, só ganha área morta clicável em volta. */}
                 <ButtonUtility
                     size="xs"
                     color="tertiary"
                     icon={XClose}
                     tooltip="Dispensar"
                     aria-label="Dispensar os primeiros passos"
+                    className="min-h-11 min-w-11"
                     onClick={() => {
                         gravaDispensa(usuarioId);
                         setDispensado(true);
@@ -96,7 +102,7 @@ export function OnboardingChecklist({ boasVindas, usuarioId, className }: Onboar
                 <div className="h-full rounded-full bg-brand-solid transition-[width]" style={{ width: `${percentual}%` }} />
             </div>
 
-            <ul className="grid gap-1.5 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {itens.map((item) => {
                     const Icone = item.feito ? CheckCircle : (ICONE_DE_BOAS_VINDAS[item.chave] ?? ArrowRight);
                     return (

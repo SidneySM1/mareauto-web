@@ -6,10 +6,8 @@ import { useMemo, useState } from "react";
 import {
     CpuChip01,
     CurrencyDollarCircle,
-    Database01,
     FileCheck02,
     Image03,
-    Mail01,
     MessageChatCircle,
     RefreshCw01,
     SearchSm,
@@ -38,8 +36,6 @@ const ICONES: Record<IntegrationProvider, React.FC<{ className?: string }>> = {
     fipe: Table,
     images: Image03,
     pix: CurrencyDollarCircle,
-    storage: Database01,
-    email: Mail01,
     webhooks: Share03,
     webpush: Zap,
     fiscal: FileCheck02,
@@ -100,9 +96,17 @@ export default function IntegracoesPage() {
             <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h1 className="text-display-xs font-semibold text-primary">Integrações</h1>
+                    {/* O texto citava "armazenamento", que saiu desta tela em 13/12/2026. A segunda
+                        frase é nova e existe para quem procurar e não achar: sem ela, a pessoa fica
+                        caçando onde configurar a foto e o e-mail. E ela NÃO promete que o e-mail
+                        está funcionando — isso depende de credencial no servidor, não desta tela. */}
                     <p className="text-md text-tertiary">
-                        WhatsApp, IA, consulta de placa, FIPE, imagens, PIX e armazenamento. Tudo opcional: o sistema funciona sem nenhuma
+                        WhatsApp, IA, consulta de placa, FIPE, imagens, PIX e webhooks. Tudo opcional: o sistema funciona sem nenhuma
                         delas.
+                    </p>
+                    <p className="text-sm text-tertiary">
+                        Onde os arquivos são guardados e por onde o e-mail sai são da plataforma, configurados no servidor — não aparecem
+                        aqui.
                     </p>
                 </div>
                 <Button

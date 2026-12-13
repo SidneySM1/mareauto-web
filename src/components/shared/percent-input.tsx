@@ -108,12 +108,15 @@ export function PercentInput({
                     )
                 }
             >
+                {/* `h-full` pelo mesmo motivo medido em `money-input.tsx`: a caixa é de
+                    40/44 px e o `<input>` sozinho mede 24 — sem isso, clicar perto da borda da
+                    caixa não dá foco ao campo. */}
                 <AriaInput
                     inputMode={allowNegative ? "text" : "decimal"}
                     autoFocus={autoFocus}
                     aria-label={!label ? props["aria-label"] : undefined}
                     placeholder={placeholder}
-                    className="min-w-0 flex-1 bg-transparent text-md text-primary tabular-nums outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-disabled"
+                    className="h-full min-w-0 flex-1 bg-transparent text-md text-primary tabular-nums outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-disabled"
                 />
                 <span aria-hidden="true" className="shrink-0 text-md text-tertiary">
                     %

@@ -10,8 +10,6 @@ export const INTEGRATION_PROVIDER_LABELS: Record<IntegrationProvider, string> = 
     fipe: "Tabela FIPE",
     images: "Imagens e logos de veículo",
     pix: "PIX",
-    storage: "Armazenamento de arquivos",
-    email: "E-mail (SMTP)",
     webhooks: "Webhooks de saída",
     webpush: "Notificações no navegador",
     fiscal: "Nota fiscal",
