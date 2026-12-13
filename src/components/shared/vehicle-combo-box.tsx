@@ -386,27 +386,33 @@ function ModelComboBox({
                 offset={6}
                 className="w-(--trigger-width) overflow-auto rounded-lg bg-primary shadow-lg ring-1 ring-secondary_alt outline-hidden ring-inset"
             >
-                <AriaListBox className="max-h-60 overflow-y-auto p-1 outline-hidden">
-                    {visiveis.length === 0 ? (
+                {/* `renderEmptyState`, pelo mesmo motivo do `supplier-combo-box.tsx`: o `ListBox`
+                    do react-aria e uma COLECAO, e um `<div>` com TEXTO dentro dela faz o React
+                    pedir `createTextNode` a uma arvore que nao e documento —
+                    `xp(...).createTextNode is not a function`, na hora de abrir a lista VAZIA.
+                    Aqui o vazio e comum: basta digitar um modelo que nao existe. */}
+                <AriaListBox
+                    className="max-h-60 overflow-y-auto p-1 outline-hidden"
+                    renderEmptyState={() => (
                         <div className="px-2.5 py-3 text-sm text-tertiary">
                             {carregando ? "Carregando modelos…" : "Nenhum modelo com esse texto. Apague para ver todos."}
                         </div>
-                    ) : (
-                        visiveis.map((m) => (
-                            <AriaListBoxItem
-                                key={m.id}
-                                id={m.id}
-                                textValue={m.label}
-                                className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-md text-primary outline-hidden data-[focused]:bg-primary_hover"
-                            >
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate">{m.label}</span>
-                                    {m.familia && m.familia !== m.label && <span className="block truncate text-xs text-tertiary">{m.familia}</span>}
-                                </span>
-                                {m.id === value && <Check className="size-4 shrink-0 text-fg-brand-primary" />}
-                            </AriaListBoxItem>
-                        ))
                     )}
+                >
+                    {visiveis.map((m) => (
+                        <AriaListBoxItem
+                            key={m.id}
+                            id={m.id}
+                            textValue={m.label}
+                            className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-md text-primary outline-hidden data-[focused]:bg-primary_hover"
+                        >
+                            <span className="min-w-0 flex-1">
+                                <span className="block truncate">{m.label}</span>
+                                {m.familia && m.familia !== m.label && <span className="block truncate text-xs text-tertiary">{m.familia}</span>}
+                            </span>
+                            {m.id === value && <Check className="size-4 shrink-0 text-fg-brand-primary" />}
+                        </AriaListBoxItem>
+                    ))}
                 </AriaListBox>
             </AriaPopover>
         </AriaComboBox>

@@ -2,13 +2,13 @@
 // com o módulo Estoque desligado — por isso este componente serve tanto à peça (fornecedor preferido)
 // quanto ao item terceirizado do orçamento e ao pedido de compra.
 import { type ReactNode, useMemo, useState } from "react";
-import { Check, ChevronDown, SearchLg } from "@untitledui/icons";
 import { useQuery } from "@tanstack/react-query";
+import { Check, ChevronDown, SearchLg } from "@untitledui/icons";
 import {
     Button as AriaButton,
     ComboBox as AriaComboBox,
-    Input as AriaInput,
     Group as AriaGroup,
+    Input as AriaInput,
     Label as AriaLabel,
     ListBox as AriaListBox,
     ListBoxItem as AriaListBoxItem,
@@ -65,9 +65,7 @@ export function SupplierComboBox({
 
     const fornecedores = data?.items ?? [];
     const termo = filtro.trim().toLowerCase();
-    const visiveis = termo
-        ? fornecedores.filter((f) => `${f.nome} ${f.contato ?? ""} ${f.documento ?? ""}`.toLowerCase().includes(termo))
-        : fornecedores;
+    const visiveis = termo ? fornecedores.filter((f) => `${f.nome} ${f.contato ?? ""} ${f.documento ?? ""}`.toLowerCase().includes(termo)) : fornecedores;
 
     const escolhido = fornecedores.find((f) => f.id === value) ?? null;
 
@@ -100,14 +98,14 @@ export function SupplierComboBox({
                         "flex h-11 items-center gap-2 rounded-lg bg-primary px-3 shadow-xs ring-1 ring-primary transition ring-inset",
                         isFocusWithin && "ring-2 ring-brand",
                         isInvalid && "ring-error_subtle",
-                        isDisabled && "cursor-not-allowed bg-disabled_subtle",
+                        isDisabled && "bg-disabled_subtle cursor-not-allowed",
                     )
                 }
             >
                 <SearchLg className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                 <AriaInput
                     placeholder={placeholder}
-                    className="min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed disabled:text-disabled"
+                    className="disabled:text-disabled min-w-0 flex-1 bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
                 />
                 {value && !isDisabled && (
                     <button
@@ -135,8 +133,22 @@ export function SupplierComboBox({
                 offset={6}
                 className="w-(--trigger-width) overflow-auto rounded-lg bg-primary shadow-lg ring-1 ring-secondary_alt outline-hidden ring-inset"
             >
-                <AriaListBox className="max-h-60 overflow-y-auto p-1 outline-hidden">
-                    {visiveis.length === 0 ? (
+                {/* `renderEmptyState` e NAO um filho do ListBox.
+                    O `ListBox` do react-aria e uma COLECAO: ele nao monta os filhos no DOM, monta
+                    numa arvore propria de nos de colecao para saber o que ha na lista. Um `<div>`
+                    com TEXTO ali dentro faz o React pedir `createTextNode` a essa arvore, que nao
+                    e um documento — e estoura com
+
+                        xp(...).createTextNode is not a function
+
+                    na hora de ABRIR a lista, e so quando ela esta VAZIA. Era por isso que "Serviço
+                    de terceiro" derrubava a tela numa oficina sem fornecedor cadastrado, e
+                    funcionava em qualquer oficina que ja tivesse um.
+                    `renderEmptyState` existe exatamente para isto: o conteudo sai FORA da colecao,
+                    no DOM de verdade. O `allowsEmptyCollection` do ComboBox acima e o par dele. */}
+                <AriaListBox
+                    className="max-h-60 overflow-y-auto p-1 outline-hidden"
+                    renderEmptyState={() => (
                         <div className="px-2.5 py-3 text-sm text-tertiary">
                             {isLoading ? "Carregando fornecedores…" : "Nenhum fornecedor com este nome."}
                             {!isLoading && onCreate && (
@@ -149,29 +161,29 @@ export function SupplierComboBox({
                                 </button>
                             )}
                         </div>
-                    ) : (
-                        visiveis.map((fornecedor) => (
-                            <AriaListBoxItem
-                                key={fornecedor.id}
-                                id={fornecedor.id}
-                                textValue={fornecedor.nome}
-                                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-md text-primary outline-hidden data-[focused]:bg-primary_hover"
-                            >
-                                {({ isSelected }) => (
-                                    <>
-                                        <span className="min-w-0 flex-1 truncate">
-                                            {fornecedor.nome}
-                                            {fornecedor.contato && <span className="text-tertiary"> · {fornecedor.contato}</span>}
-                                        </span>
-                                        {fornecedor.prazoEntregaDias !== null && (
-                                            <span className="shrink-0 text-xs text-tertiary">{fornecedor.prazoEntregaDias} d</span>
-                                        )}
-                                        {isSelected && <Check className="size-4 shrink-0 text-fg-brand-primary" />}
-                                    </>
-                                )}
-                            </AriaListBoxItem>
-                        ))
                     )}
+                >
+                    {visiveis.map((fornecedor) => (
+                        <AriaListBoxItem
+                            key={fornecedor.id}
+                            id={fornecedor.id}
+                            textValue={fornecedor.nome}
+                            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-md text-primary outline-hidden data-[focused]:bg-primary_hover"
+                        >
+                            {({ isSelected }) => (
+                                <>
+                                    <span className="min-w-0 flex-1 truncate">
+                                        {fornecedor.nome}
+                                        {fornecedor.contato && <span className="text-tertiary"> · {fornecedor.contato}</span>}
+                                    </span>
+                                    {fornecedor.prazoEntregaDias !== null && (
+                                        <span className="shrink-0 text-xs text-tertiary">{fornecedor.prazoEntregaDias} d</span>
+                                    )}
+                                    {isSelected && <Check className="size-4 shrink-0 text-fg-brand-primary" />}
+                                </>
+                            )}
+                        </AriaListBoxItem>
+                    ))}
                 </AriaListBox>
             </AriaPopover>
         </AriaComboBox>
