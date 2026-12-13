@@ -85,7 +85,7 @@ function linha(selo: SeloDeNivel | null): ClienteLista {
     };
 }
 
-function ficha(selo: SeloDeNivel | null): ClienteDetalhe {
+function ficha(selo: SeloDeNivel | null, ajustes: Partial<ClienteDetalhe> = {}): ClienteDetalhe {
     return {
         id: CLIENTE_ID,
         nome: "Sidney Mota",
@@ -117,6 +117,7 @@ function ficha(selo: SeloDeNivel | null): ClienteDetalhe {
         resumo: { osAbertas: 0, osTotal: 4, ultimaVisita: "2026-06-01T12:00:00Z", ticketMedio: null, npsMedio: null, saldoEmAberto: null, veiculos: 2 },
         linkOptOut: "https://app.local/p/optout/abc",
         selo,
+        ...ajustes,
     };
 }
 
@@ -138,10 +139,10 @@ async function renderizarLista(selo: SeloDeNivel | null) {
     );
 }
 
-async function renderizarFicha(selo: SeloDeNivel | null) {
+async function renderizarFicha(selo: SeloDeNivel | null, ajustes: Partial<ClienteDetalhe> = {}) {
     const { default: ClienteFichaPage } = await import("@/pages/clientes/ficha");
     const qc = novoClient();
-    qc.setQueryData(clientesKeys.ficha(TENANT_ID, CLIENTE_ID), ficha(selo));
+    qc.setQueryData(clientesKeys.ficha(TENANT_ID, CLIENTE_ID), ficha(selo, ajustes));
 
     return renderToStaticMarkup(
         <QueryClientProvider client={qc}>
@@ -200,6 +201,39 @@ describe("/clientes/:id · ficha com o selo de nível", () => {
         // O selo vem depois do nome no cabeçalho, e antes do tipo do cliente.
         expect(html.indexOf("Sidney Mota")).toBeLessThan(html.indexOf("Cliente Ouro"));
         expect(html.indexOf("Cliente Ouro")).toBeLessThan(html.indexOf("Pessoa física"));
+    });
+
+    it("duas ações à vista no topo, e o resto no menu", async () => {
+        const html = await renderizarFicha(OURO_E_PARCEIRO);
+
+        // NOVA ENTRADA é o que a recepção faz com o cliente na frente; WHATSAPP é como esta oficina
+        // fala. São as duas que ficam.
+        expect(html).toContain("Nova entrada");
+        expect(html).toContain("WhatsApp");
+
+        // Ligar, Agendar e Editar foram para o menu — que o react-aria só monta quando ABRE, então
+        // a prova de que saíram da linha é o rótulo não estar neste HTML, e a de que continuam
+        // alcançáveis é o botão de três pontos estar, com o nome do cliente no rótulo acessível.
+        expect(html).not.toContain(">Ligar<");
+        expect(html).not.toContain(">Agendar<");
+        expect(html).not.toContain(">Editar<");
+        expect(html).toContain("Mais ações de Sidney Mota");
+
+        // E a faixa que ROLAVA de lado morreu com eles. Em 390 px eram cinco botões (~470 px) em
+        // ~326 px de tela: "Agendar" e "Editar" ficavam fora, atrás de uma rolagem que a faixa não
+        // anuncia. É o padrão nº 2 de `docs/PLANO.md` — rolagem horizontal usada como "esconder".
+        expect(html).not.toContain("-mx-4 flex gap-2 overflow-x-auto");
+    });
+
+    it("o cliente sem WhatsApp não fica com a linha pela metade: quem sobe é Ligar", async () => {
+        // O canal preferido entra no ajuste junto: cliente sem WhatsApp não tem WhatsApp como
+        // canal, e sem isso a palavra sobraria no `<dd>` de "Canal preferido" e a afirmação de
+        // baixo mediria a página em vez do botão.
+        const html = await renderizarFicha(OURO_E_PARCEIRO, { temWhatsApp: false, canalPreferido: "Phone", canalPreferidoRotulo: "Ligação" });
+
+        expect(html).toContain("Nova entrada");
+        expect(html).toContain(">Ligar<");
+        expect(html).not.toContain("WhatsApp");
     });
 
     it("sem selo a ficha não mostra nada de nível", async () => {

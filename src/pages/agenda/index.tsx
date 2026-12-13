@@ -14,11 +14,11 @@ import { Select } from "@/components/base/select/select";
 import { AppointmentSlideout } from "@/components/features/agenda/appointment-slideout";
 import { BlockSheet } from "@/components/features/agenda/block-sheet";
 import { DayList } from "@/components/features/agenda/day-list";
-import { LinkPublicoAtalho } from "@/components/features/agenda/link-publico-panel";
 import { type ModoDaAgenda, type RecursoDaAgenda, WeekView } from "@/components/features/agenda/week-view";
 import { ChipGroup } from "@/components/shared/chip-group";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
+import { RowActions } from "@/components/shared/row-actions";
 import { SkeletonList } from "@/components/shared/skeleton-list";
 import { errorMessage } from "@/lib/api";
 import { type Agendamento, agendaApi, agendaKeys } from "@/lib/api/agenda";
@@ -177,43 +177,71 @@ export default function AgendaPage() {
                         {totalDoPeriodo > 0 ? ` · ${totalDoPeriodo} agendamento${totalDoPeriodo > 1 ? "s" : ""}` : ""}
                     </p>
                 </div>
-                {/* Atalho para a seção do link público (AGE-06): é na Agenda que o dono pensa nisso. */}
-                {can("configuracoes.editar") && <LinkPublicoAtalho />}
             </header>
 
             {/* ── Barra de ferramentas ───────────────────────────────── */}
             <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                        size="md"
-                        color="secondary"
-                        iconLeading={ArrowLeft}
-                        aria-label={modo === "semana" ? "Semana anterior" : "Dia anterior"}
-                        onClick={() => atualizarUrl({ de: somarDias(dia, modo === "semana" ? -7 : -1) })}
-                    />
-                    <Button size="md" color="secondary" onClick={() => atualizarUrl({ de: hoje })}>
-                        Hoje
-                    </Button>
-                    <Button
-                        size="md"
-                        color="secondary"
-                        iconLeading={ArrowRight}
-                        aria-label={modo === "semana" ? "Próxima semana" : "Próximo dia"}
-                        onClick={() => atualizarUrl({ de: somarDias(dia, modo === "semana" ? 7 : 1) })}
-                    />
-
-                    <div className="ml-auto flex flex-wrap items-center gap-2">
-                        {podeEditar && (
-                            <Button size="md" color="secondary" iconLeading={SlashCircle01} onClick={() => setBloqueioAberto(true)}>
-                                Bloquear
-                            </Button>
-                        )}
-                        {podeEditar && (
-                            <Button size="md" iconLeading={Plus} onClick={() => abrirNovo()}>
-                                Agendar
-                            </Button>
-                        )}
+                {/* NAVEGAR À ESQUERDA, AGIR À DIREITA — e em 390 px uma coisa embaixo da outra.
+                    Estava tudo numa fileira só, com `flex-wrap` e `ml-auto`: em 390 px os cinco
+                    botões pediam ~430 px para ~326 px de tela, então "Bloquear" e "Agendar" caíam
+                    para a linha de baixo e o `ml-auto` os jogava contra a borda direita — duas
+                    fileiras desalinhadas, uma começando na esquerda e a outra na direita. Com
+                    `flex-col sm:flex-row` a quebra passa a ser a desejada, não a sobra.
+                    Os alvos: `size="md"` rende 40 px de altura e o mínimo do projeto é 44
+                    (`docs/CONTEXTO.md:146`) — daí o `min-h-11` em todos, e o `min-w-11` nas setas,
+                    que são só ícone. */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-2">
+                        <Button
+                            size="md"
+                            color="secondary"
+                            className="min-h-11 min-w-11"
+                            iconLeading={ArrowLeft}
+                            aria-label={modo === "semana" ? "Semana anterior" : "Dia anterior"}
+                            onClick={() => atualizarUrl({ de: somarDias(dia, modo === "semana" ? -7 : -1) })}
+                        />
+                        <Button size="md" color="secondary" className="min-h-11" onClick={() => atualizarUrl({ de: hoje })}>
+                            Hoje
+                        </Button>
+                        <Button
+                            size="md"
+                            color="secondary"
+                            className="min-h-11 min-w-11"
+                            iconLeading={ArrowRight}
+                            aria-label={modo === "semana" ? "Próxima semana" : "Próximo dia"}
+                            onClick={() => atualizarUrl({ de: somarDias(dia, modo === "semana" ? 7 : 1) })}
+                        />
                     </div>
+
+                    {/* Duas ações e um menu, como no resto do sistema (`RowActions`).
+                        "Link de agendamento" saiu do cabeçalho da tela e veio para este menu: ele
+                        leva para CONFIGURAÇÕES, não faz nada na agenda, e no celular ficava como um
+                        botão largo sozinho embaixo do título, competindo com "Agendar" — que é o que
+                        a recepção vem fazer aqui. Continua no mesmo lugar em Configurações. */}
+                    <RowActions
+                        size="md"
+                        className="sm:ml-auto"
+                        menuLabel="Mais ações da agenda"
+                        acoes={[
+                            ...(podeEditar
+                                ? [
+                                      { chave: "bloquear", rotulo: "Bloquear", icone: SlashCircle01, onAction: () => setBloqueioAberto(true) },
+                                      { chave: "agendar", rotulo: "Agendar", icone: Plus, principal: true, onAction: () => abrirNovo() },
+                                  ]
+                                : []),
+                            ...(can("configuracoes.editar")
+                                ? [
+                                      {
+                                          chave: "link-publico",
+                                          rotulo: "Link de agendamento",
+                                          icone: Calendar,
+                                          soNoMenu: true,
+                                          href: "/configuracoes/link-agendamento",
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 </div>
 
                 {/* Modo e recurso: só no desktop, porque no celular a visão é sempre a lista do dia. */}
@@ -257,13 +285,18 @@ export default function AgendaPage() {
                     />
                 </div>
 
-                {/* Chips de dia: o seletor do celular (e um atalho útil no desktop). */}
+                {/* Chips de dia: o seletor do celular (e um atalho útil no desktop).
+                    `md` e não `sm`: MEDIDO em 390 px, o `sm` do `ChipGroup` rende `min-h-9` — 36 px,
+                    oito abaixo do mínimo do projeto — e estes chips são a interação PRINCIPAL da
+                    agenda no celular, onde escolher o dia é o que se faz antes de qualquer outra
+                    coisa. Era o defeito mais repetido desta tela no relatório de responsividade
+                    (quatro chips, um por dia visível). O `md` já traz `min-h-11`; o `px-4` em vez do
+                    `px-3` custa alguns pixels numa faixa que já rola de propósito. */}
                 {chipsDeDia.length > 0 && (
                     <ChipGroup
                         aria-label="Dia da agenda"
                         allowEmpty={false}
                         scroll
-                        size="sm"
                         value={dia}
                         onChange={(v) => v && atualizarUrl({ de: v })}
                         options={chipsDeDia}
@@ -309,7 +342,7 @@ export default function AgendaPage() {
                                 dia={diaAtual}
                                 onSelecionar={abrirEdicao}
                                 onNovo={podeEditar ? () => abrirNovo() : undefined}
-                                salvando={acao.isPending}
+                                emAcao={acao.isPending && acao.variables ? { id: acao.variables.agendamento.id, acao: acao.variables.tipo } : null}
                                 acoes={{
                                     chegou: podeDarEntrada ? (a) => acao.mutate({ tipo: "chegou", agendamento: a }) : undefined,
                                     confirmar: podeEditar ? (a) => acao.mutate({ tipo: "confirmar", agendamento: a }) : undefined,

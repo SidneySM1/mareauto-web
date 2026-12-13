@@ -15,6 +15,7 @@ import { SelosDoCliente } from "@/components/features/niveis/selo-de-nivel";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { Can } from "@/components/shared/role-gate";
+import { RowActions } from "@/components/shared/row-actions";
 import { SkeletonCard } from "@/components/shared/skeleton-card";
 import { errorMessage } from "@/lib/api";
 import { type ContatoCliente, clientesApi, clientesKeys } from "@/lib/api/clientes";
@@ -213,42 +214,50 @@ export default function ClienteFichaPage() {
                     </div>
                 </div>
 
-                {/* Ações no topo: no celular ficam logo abaixo do nome, roláveis na horizontal. */}
-                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-                    {cliente.telefone && (
-                        <Button color="secondary" size="md" iconLeading={Phone} href={telLink(cliente.telefone) ?? undefined} className="min-h-11 shrink-0">
-                            Ligar
-                        </Button>
-                    )}
-                    {cliente.telefone && cliente.temWhatsApp && (
-                        <Button
-                            color="secondary"
-                            size="md"
-                            iconLeading={MessageChatCircle}
-                            href={whatsAppLink(cliente.telefone) ?? undefined}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="min-h-11 shrink-0"
-                        >
-                            WhatsApp
-                        </Button>
-                    )}
-                    <Can permission="os.criar">
-                        <Button size="md" iconLeading={Plus} href={`/os/nova?clienteId=${cliente.id}`} className="min-h-11 shrink-0">
-                            Nova entrada
-                        </Button>
-                    </Can>
-                    <Can permission="agenda.editar">
-                        <Button color="secondary" size="md" iconLeading={Calendar} href={`/agenda?clienteId=${cliente.id}`} className="min-h-11 shrink-0">
-                            Agendar
-                        </Button>
-                    </Can>
-                    {podeEditar && (
-                        <Button color="secondary" size="md" iconLeading={Edit03} className="min-h-11 shrink-0" onClick={() => setEditarAberto(true)}>
-                            Editar
-                        </Button>
-                    )}
-                </div>
+                {/* AÇÕES: duas à vista, o resto no menu (a regra está em `RowActions`).
+                    Aqui havia cinco botões de mesmo peso numa faixa `overflow-x-auto`. Em 390 px
+                    isso dá ~326 px úteis para ~470 px de botão: "Agendar" e "Editar" ficavam FORA
+                    da tela, atrás de uma rolagem lateral que a faixa não anuncia — e ninguém rola
+                    uma linha que parece ter acabado. Rolagem horizontal em lista de AÇÕES é
+                    esconder, não organizar (é o padrão nº 2 de `docs/PLANO.md`, o mesmo de três
+                    consertos anteriores).
+                    Quem fica: NOVA ENTRADA, que é o que a recepção faz com o cliente na frente, e
+                    WHATSAPP, que é como esta oficina fala. Ligar, Agendar e Editar são de quando já
+                    se decidiu outra coisa — e continuam a um toque, no menu.
+                    A ordem do array é a prioridade: sem WhatsApp quem sobe para a linha é Ligar,
+                    sem telefone nenhum é Agendar. A linha nunca fica com uma ação só por acidente. */}
+                <RowActions
+                    size="md"
+                    className="justify-start"
+                    menuLabel={`Mais ações de ${cliente.nomeFantasia || cliente.nome}`}
+                    acoes={[
+                        ...(can("os.criar")
+                            ? [
+                                  {
+                                      chave: "nova-entrada",
+                                      rotulo: "Nova entrada",
+                                      icone: Plus,
+                                      principal: true,
+                                      href: `/os/nova?clienteId=${cliente.id}`,
+                                  },
+                              ]
+                            : []),
+                        ...(cliente.telefone && cliente.temWhatsApp
+                            ? [
+                                  {
+                                      chave: "whatsapp",
+                                      rotulo: "WhatsApp",
+                                      icone: MessageChatCircle,
+                                      href: whatsAppLink(cliente.telefone) ?? undefined,
+                                      novaAba: true,
+                                  },
+                              ]
+                            : []),
+                        ...(cliente.telefone ? [{ chave: "ligar", rotulo: "Ligar", icone: Phone, href: telLink(cliente.telefone) ?? undefined }] : []),
+                        ...(can("agenda.editar") ? [{ chave: "agendar", rotulo: "Agendar", icone: Calendar, href: `/agenda?clienteId=${cliente.id}` }] : []),
+                        ...(podeEditar ? [{ chave: "editar", rotulo: "Editar", icone: Edit03, onAction: () => setEditarAberto(true) }] : []),
+                    ]}
+                />
             </header>
 
             <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">

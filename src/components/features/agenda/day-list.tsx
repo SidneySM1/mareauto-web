@@ -1,10 +1,10 @@
-// Lista do dia (TELAS §3.12, 390 px): cards por horário, com as ações do card logo abaixo —
-// "Chegou", "Confirmar", "Não compareceu", "Remarcar", "Cancelar". No celular o dedo é grosso e a
-// tela é curta, então a lista vence a grade: nada de rolagem em duas direções.
+// Lista do dia (TELAS §3.12, 390 px): cards por horário, com as ações do card logo abaixo. No
+// celular o dedo é grosso e a tela é curta, então a lista vence a grade: nada de rolagem em duas
+// direções.
 import { AlertTriangle, Calendar, CheckCircle, LogIn01, SlashCircle01, XCircle } from "@untitledui/icons";
-import { Button } from "@/components/base/buttons/button";
 import { AppointmentCard } from "@/components/features/agenda/appointment-card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { type RowAction, RowActions } from "@/components/shared/row-actions";
 import type { Agendamento, BloqueioDaAgenda, DiaDaAgenda } from "@/lib/api/agenda";
 import { longDateLabel, workingHoursLabel } from "@/lib/labels/agenda";
 import { cx } from "@/utils/cx";
@@ -21,12 +21,18 @@ export interface DayListProps {
         remarcar?: (a: Agendamento) => void;
         cancelar?: (a: Agendamento) => void;
     };
-    /** Desabilita os botões enquanto uma mutação está em voo. */
-    salvando?: boolean;
+    /**
+     * A ação em voo, para o botão DELA girar — e só o dela.
+     *
+     * Era um `salvando?: boolean` que desabilitava os cinco botões de TODOS os cards: confirmar um
+     * agendamento congelava o dia inteiro, e quem olha vê a tela travar sem saber por causa de quê.
+     * Com o par (id, ação) o giro fica onde a pessoa tocou.
+     */
+    emAcao?: { id: string; acao: keyof NonNullable<DayListProps["acoes"]> } | null;
     className?: string;
 }
 
-export function DayList({ dia, onSelecionar, onNovo, acoes, salvando, className }: DayListProps) {
+export function DayList({ dia, onSelecionar, onNovo, acoes, emAcao, className }: DayListProps) {
     const abertos = dia.agendamentos;
 
     return (
@@ -35,9 +41,7 @@ export function DayList({ dia, onSelecionar, onNovo, acoes, salvando, className 
                 <h2 className="text-md font-semibold text-primary">{longDateLabel(dia.data)}</h2>
                 <p className="text-sm text-tertiary">
                     {workingHoursLabel(dia.horario.abre, dia.horario.fecha, dia.horario.fechado)}
-                    {dia.horario.almocoInicio && dia.horario.almocoFim
-                        ? ` · almoço ${dia.horario.almocoInicio}–${dia.horario.almocoFim}`
-                        : ""}
+                    {dia.horario.almocoInicio && dia.horario.almocoFim ? ` · almoço ${dia.horario.almocoInicio}–${dia.horario.almocoFim}` : ""}
                 </p>
             </header>
 
@@ -64,7 +68,7 @@ export function DayList({ dia, onSelecionar, onNovo, acoes, salvando, className 
                     {abertos.map((a) => (
                         <li key={a.id} className="flex flex-col gap-2 rounded-xl border border-secondary bg-primary p-1">
                             <AppointmentCard agendamento={a} onClick={onSelecionar} className="border-0" />
-                            {acoes && <AcoesDoCard agendamento={a} acoes={acoes} salvando={salvando} />}
+                            {acoes && <AcoesDoCard agendamento={a} acoes={acoes} emAcao={emAcao} />}
                         </li>
                     ))}
                 </ul>
@@ -74,9 +78,7 @@ export function DayList({ dia, onSelecionar, onNovo, acoes, salvando, className 
 }
 
 function BloqueioLinha({ bloqueio }: { bloqueio: BloqueioDaAgenda }) {
-    const alvo = bloqueio.oficinaToda
-        ? "Oficina toda"
-        : (bloqueio.baiaNome ?? bloqueio.mecanicoNome ?? "Recurso");
+    const alvo = bloqueio.oficinaToda ? "Oficina toda" : (bloqueio.baiaNome ?? bloqueio.mecanicoNome ?? "Recurso");
 
     return (
         <div className="flex items-start gap-2 rounded-lg border border-secondary bg-secondary px-3 py-2">
@@ -95,11 +97,11 @@ function BloqueioLinha({ bloqueio }: { bloqueio: BloqueioDaAgenda }) {
 function AcoesDoCard({
     agendamento: a,
     acoes,
-    salvando,
+    emAcao,
 }: {
     agendamento: Agendamento;
     acoes: NonNullable<DayListProps["acoes"]>;
-    salvando?: boolean;
+    emAcao?: DayListProps["emAcao"];
 }) {
     const encerrado = a.status === "Cancelled" || a.status === "NoShow" || a.status === "Arrived";
     if (encerrado) {
@@ -116,40 +118,36 @@ function AcoesDoCard({
         );
     }
 
-    return (
-        // Alvos ≥ 44 px: no pátio o toque é com a luva.
-        <div className="flex flex-wrap gap-2 px-1 pb-1">
-            {acoes.chegou && a.podeDarEntrada && (
-                <Button size="sm" color="primary" iconLeading={LogIn01} isDisabled={salvando} onClick={() => acoes.chegou!(a)}>
-                    Chegou
-                </Button>
-            )}
-            {acoes.confirmar && a.status === "Scheduled" && (
-                <Button size="sm" color="secondary" iconLeading={CheckCircle} isDisabled={salvando} onClick={() => acoes.confirmar!(a)}>
-                    Confirmar
-                </Button>
-            )}
-            {acoes.remarcar && (
-                <Button size="sm" color="secondary" iconLeading={Calendar} isDisabled={salvando} onClick={() => acoes.remarcar!(a)}>
-                    Remarcar
-                </Button>
-            )}
-            {acoes.naoCompareceu && (
-                <Button
-                    size="sm"
-                    color="tertiary"
-                    iconLeading={AlertTriangle}
-                    isDisabled={salvando}
-                    onClick={() => acoes.naoCompareceu!(a)}
-                >
-                    Não compareceu
-                </Button>
-            )}
-            {acoes.cancelar && (
-                <Button size="sm" color="link-destructive" iconLeading={XCircle} isDisabled={salvando} onClick={() => acoes.cancelar!(a)}>
-                    Cancelar
-                </Button>
-            )}
-        </div>
-    );
+    // DUAS AÇÕES E UM MENU, como toda linha e todo card do sistema (`RowActions`).
+    //
+    // Eram CINCO botões soltos, em quatro cores diferentes — `primary`, `secondary`, `tertiary` e
+    // `link-destructive` — embrulhando em duas ou três fileiras em 390 px. Dois problemas, e o
+    // segundo é o grave:
+    //   1. os quatro primeiros saíam com 36 px de altura (`size="sm"` cru), apesar do comentário
+    //      que prometia 44 px aqui mesmo. O `min-h-11` vem do `RowActions` agora;
+    //   2. "Cancelar" ficava na mesma fileira que "Chegou", a um polegar de distância. Cancelar
+    //      avisa o cliente e encerra o horário; receber abre OS. Ter as duas lado a lado numa tela
+    //      que se usa em pé, com a mão suja, é desenho pedindo o erro.
+    //
+    // "Não compareceu" vai para o menu por motivo parecido: é um julgamento sobre o cliente, é o
+    // OPOSTO de "Chegou" e não se desfaz. Botão de significado contrário não fica colado no outro.
+    const ocupada = (qual: keyof NonNullable<DayListProps["acoes"]>) => emAcao?.id === a.id && emAcao.acao === qual;
+
+    const lista: RowAction[] = [
+        // A ordem é a prioridade: a linha leva as duas primeiras que existirem. "Chegou" é a ação
+        // do momento — o cliente está na porta — e é a única `principal` do card.
+        ...(acoes.chegou && a.podeDarEntrada
+            ? [{ chave: "chegou", rotulo: "Chegou", icone: LogIn01, principal: true, isLoading: ocupada("chegou"), onAction: () => acoes.chegou!(a) }]
+            : []),
+        ...(acoes.confirmar && a.status === "Scheduled"
+            ? [{ chave: "confirmar", rotulo: "Confirmar", icone: CheckCircle, isLoading: ocupada("confirmar"), onAction: () => acoes.confirmar!(a) }]
+            : []),
+        ...(acoes.remarcar ? [{ chave: "remarcar", rotulo: "Remarcar", icone: Calendar, onAction: () => acoes.remarcar!(a) }] : []),
+        ...(acoes.naoCompareceu
+            ? [{ chave: "naoCompareceu", rotulo: "Não compareceu", icone: AlertTriangle, soNoMenu: true, onAction: () => acoes.naoCompareceu!(a) }]
+            : []),
+        ...(acoes.cancelar ? [{ chave: "cancelar", rotulo: "Cancelar", icone: XCircle, destrutiva: true, onAction: () => acoes.cancelar!(a) }] : []),
+    ];
+
+    return <RowActions className="px-1 pb-1" menuLabel={`Mais ações do agendamento de ${a.cliente.nome}`} acoes={lista} />;
 }

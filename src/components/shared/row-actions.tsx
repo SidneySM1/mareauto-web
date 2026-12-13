@@ -1,4 +1,4 @@
-// Ações de uma linha de tabela ou de um item de lista, com UM padrão só.
+// Ações de uma linha de tabela, de um card ou do cabeçalho de uma tela, com UM padrão só.
 //
 // POR QUE ISTO VIROU COMPONENTE: cada tela inventou o seu. Em Garantias a mesma linha tinha três
 // estilos de botão ao mesmo tempo (`link-gray` para abrir a OS, `secondary` para "Abrir retorno" e
@@ -7,11 +7,16 @@
 // reler tudo para achar a ação principal, e a ação perigosa fica com o mesmo peso da inofensiva.
 //
 // A REGRA, e ela vale para toda tabela do sistema:
-//   1. no máximo DUAS ações ficam na linha, como botão secundário do mesmo tamanho;
+//   1. no máximo DUAS ações ficam na linha, do mesmo tamanho;
 //   2. o resto vai para o menu de três pontos;
 //   3. ação DESTRUTIVA vai SEMPRE para o menu, nunca na linha — a que apaga não pode estar a um
 //      toque errado de distância da que só abre;
 //   4. tudo alinhado à direita, com o mesmo espaçamento e alvo de 44 px.
+//
+// `principal` É A EXCEÇÃO À REGRA 1, e só existe fora de tabela. Numa tabela nenhuma linha é mais
+// importante que a outra, então duas ações secundárias iguais é o certo. Num CARD ou num CABEÇALHO
+// de tela existe a ação do momento — "Chegou" no agendamento de hoje, "Nova entrada" na ficha do
+// cliente — e dar o mesmo peso a ela e à vizinha obriga o olho a ler as duas para escolher.
 import type { FC } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
@@ -30,6 +35,17 @@ export interface RowAction {
     isLoading?: boolean;
     /** Força esta ação para o menu mesmo havendo vaga na linha. */
     soNoMenu?: boolean;
+    /**
+     * A ação do momento: sai em `primary` quando fica na linha. UMA por conjunto, e só em card ou
+     * cabeçalho de tela — ver o comentário do topo. No menu não muda nada: lá a ordem já diz.
+     */
+    principal?: boolean;
+    /**
+     * Abre em outra aba (`target="_blank"`). É para link que SAI do sistema — o `wa.me` da ficha do
+     * cliente, por exemplo: sem isto, quem clica no WhatsApp no computador perde a ficha que estava
+     * lendo, porque o `web.whatsapp.com` toma a aba.
+     */
+    novaAba?: boolean;
 }
 
 export interface RowActionsProps {
@@ -38,10 +54,17 @@ export interface RowActionsProps {
     maxInline?: number;
     /** Rótulo acessível do menu — diga de QUAL linha ele é ("Mais ações da garantia de freio"). */
     menuLabel?: string;
+    /**
+     * `sm` na linha de tabela e no card (padrão). `md` no cabeçalho de uma tela, onde estes são os
+     * botões DA tela e não de um item dela — `sm` ali faz a ação principal parecer secundária.
+     * A altura mínima de 44 px não depende disto: vem do `min-h-11`, porque `sm` rende 36 px e `md`
+     * rende 40, os dois abaixo do mínimo do projeto (`docs/CONTEXTO.md:146`).
+     */
+    size?: "sm" | "md";
     className?: string;
 }
 
-export function RowActions({ acoes, maxInline = 2, menuLabel = "Mais ações", className }: RowActionsProps) {
+export function RowActions({ acoes, maxInline = 2, menuLabel = "Mais ações", size = "sm", className }: RowActionsProps) {
     const visiveis = acoes.filter((a) => !a.isDisabled || a.soNoMenu);
     const candidatasInline = visiveis.filter((a) => !a.destrutiva && !a.soNoMenu);
     const inline = candidatasInline.slice(0, maxInline);
@@ -54,11 +77,13 @@ export function RowActions({ acoes, maxInline = 2, menuLabel = "Mais ações", c
             {inline.map((a) => (
                 <Button
                     key={a.chave}
-                    size="sm"
-                    color="secondary"
+                    size={size}
+                    color={a.principal ? "primary" : "secondary"}
                     className="min-h-11"
                     iconLeading={a.icone}
                     href={a.href}
+                    target={a.novaAba ? "_blank" : undefined}
+                    rel={a.novaAba ? "noreferrer" : undefined}
                     isDisabled={a.isDisabled}
                     isLoading={a.isLoading}
                     onClick={a.onAction}
@@ -86,6 +111,8 @@ export function RowActions({ acoes, maxInline = 2, menuLabel = "Mais ações", c
                                     icon={a.icone}
                                     label={a.rotulo}
                                     href={a.href}
+                                    target={a.novaAba ? "_blank" : undefined}
+                                    rel={a.novaAba ? "noreferrer" : undefined}
                                     isDisabled={a.isDisabled}
                                     // A destrutiva em vermelho dentro do menu: é o único lugar em que
                                     // ela aparece, então o aviso de cor tem de estar aqui. O rótulo do

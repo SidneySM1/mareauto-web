@@ -59,7 +59,11 @@ describe("Configurações › Link de agendamento", () => {
         expect(html).not.toContain("Para onde avisar");
     });
 
-    it("o atalho do cabeçalho da Agenda aponta para a seção", () => {
+    // O atalho vive em CONFIGURAÇÕES (`pages/configuracoes/index.tsx`). Esteve também no cabeçalho
+    // da Agenda e saiu em 13/12/2026: ele leva para fora da agenda, não faz nada nela, e no celular
+    // ficava como um botão largo sozinho embaixo do título, disputando o olho com "Agendar". Na
+    // agenda ele agora é um item do menu "⋯" (ver `pages/agenda/acoes.test.tsx`).
+    it("o atalho aponta para a seção do link, onde quer que esteja", () => {
         const html = render(<LinkPublicoAtalho />);
 
         expect(html).toContain("/configuracoes/link-agendamento");
