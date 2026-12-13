@@ -18,12 +18,14 @@ import { RadarCard } from "@/components/features/radar/radar-card";
 import { RadarListMode } from "@/components/features/radar/radar-list-mode";
 import { RadarSidePanel } from "@/components/features/radar/radar-side-panel";
 import { ReelsDeck } from "@/components/features/radar/reels-deck";
-import type { CartaoDoRadar, DetalheDoRadar } from "@/lib/api/radar";
+import type { CartaoDoRadar, DetalheDoRadar, FilaDoRadar } from "@/lib/api/radar";
+import { radarKeys } from "@/lib/api/radar";
 import { AuthProvider } from "@/lib/auth";
 import RadarPage from "@/pages/radar/index";
 
-function render(elemento: React.ReactElement) {
+function render(elemento: React.ReactElement, semear?: (client: QueryClient) => void) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    semear?.(client);
     return renderToStaticMarkup(
         <StrictMode>
             <QueryClientProvider client={client}>
@@ -138,6 +140,26 @@ const detalhe: DetalheDoRadar = {
     ],
 };
 
+/**
+ * A fila já respondida, posta no cache com a chave que a página monta SEM sessão
+ * (`tenant?.id` é undefined → `null`). Com `data` presente a consulta desligada entrega o valor e a
+ * tela passa do esqueleto para o cabeçalho — é o único jeito de olhar o cabeçalho aqui, onde não há
+ * navegador nem login.
+ */
+function semearFila(cartoes: CartaoDoRadar[] = [cartao]): (client: QueryClient) => void {
+    const fila: FilaDoRadar = {
+        items: cartoes,
+        proximoCursor: null,
+        totalHoje: cartoes.length,
+        vistosHoje: 0,
+        matchesHoje: 0,
+        puladasHoje: 0,
+        whatsappConectado: true,
+        iaDisponivel: true,
+    };
+    return (client) => client.setQueryData(radarKeys.fila(null, { prioridade: null, sinal: null, incluirPuladas: false, limite: 10 }), fila);
+}
+
 describe("tela do Radar", () => {
     it("monta sem lançar e mostra o esqueleto enquanto não há dados", () => {
         // Sem sessão a consulta fica desligada e `data` é undefined: a tela TEM de mostrar o
@@ -151,6 +173,24 @@ describe("tela do Radar", () => {
         expect(html).toContain("Carregando");
         expect(html.length).toBeGreaterThan(200);
     });
+
+    // O "X" de sair foi desenhado para o CELULAR, onde `/radar` é tela cheia e não há outra saída.
+    // No desktop a barra lateral do sistema (Início, OS, Pátio) está visível ao lado nos dois modos,
+    // e o X virava um botão de fechar modal numa tela que não é modal — no meio da tela, colado na
+    // coluna de filtros.
+    it("o X de sair existe, mas se esconde no desktop", () => {
+        const html = render(
+            <AuthProvider>
+                <RadarPage />
+            </AuthProvider>,
+            semearFila(),
+        );
+
+        const botao = /<button[^>]*aria-label="Sair do Radar"[^>]*>/.exec(html)?.[0] ?? "";
+        expect(botao).not.toBe("");
+        expect(botao).toContain("lg:hidden");
+    });
+
 });
 
 describe("RadarCard", () => {

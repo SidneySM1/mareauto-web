@@ -6,16 +6,17 @@
 //   · UM botão primário de 56 px, e QUAL botão é decisão do servidor (API §9 `acaoPrimaria`) — a tela
 //     nunca oferece uma ação que o servidor vai recusar;
 //   · filtro segmentado Hoje | Todas | Aguardando peças, e nada mais;
-//   · gerente/dono/recepção veem o pátio inteiro (`execucao.patio_geral`) com filtro por mecânico e
-//     os chips de carga ("João 4 · Pedro 2").
+//   · gerente/dono/recepção veem o pátio inteiro (`execucao.patio_geral`), e aí a carga de cada
+//     mecânico É o filtro: um chip por pessoa, com a cor da agenda e quantos carros estão com ela
+//     (`CargaDeMecanicos`). Era uma linha de texto solta embaixo de um `Select` com os mesmos nomes.
 //
 // O relógio é SEMPRE o do servidor (RN-21): o card recebe `inicioEm` e conta a partir dele.
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Package, RefreshCw01, Tool02 } from "@untitledui/icons";
+import { useNavigate } from "react-router";
 import { Button } from "@/components/base/buttons/button";
-import { Select } from "@/components/base/select/select";
+import { CargaDeMecanicos } from "@/components/features/execucao/carga-de-mecanicos";
 import { PartRequestSheet } from "@/components/features/execucao/part-request-sheet";
 import { PatioCard } from "@/components/features/execucao/patio-card";
 import { PauseReasonSheet } from "@/components/features/execucao/pause-reason-sheet";
@@ -25,12 +26,17 @@ import { FilterBar } from "@/components/shared/filter-bar";
 import { SkeletonCard } from "@/components/shared/skeleton-card";
 import { ApiError, errorMessage } from "@/lib/api";
 import { type AcaoPatio, type PatioCard as PatioCardDados, type PatioFiltro, execucaoApi, execucaoKeys } from "@/lib/api/execucao";
-import { osApi, osKeys } from "@/lib/api/os";
 import { useAuth } from "@/lib/auth";
 import { PATIO_EMPTY_LABELS, PATIO_FILTER_LABELS } from "@/lib/labels/execucao";
 import { notify } from "@/lib/notify";
 
 const FILTROS: PatioFiltro[] = ["hoje", "todas", "aguardando_pecas"];
+
+// O card ficou mais alto (a foto virou banner de verdade, e não uma fatia de 112 px), então a grade
+// precisa das colunas que a largura permitir: duas já a partir de `md` e três em telas muito largas.
+// Com duas colunas num monitor de 1600 px sobravam dois cards gordos e muito rolar para achar um
+// carro — e rolar é o custo que esta tela tenta não ter.
+const GRADE = "grid gap-4 md:grid-cols-2 2xl:grid-cols-3";
 
 export default function PatioPage() {
     const navigate = useNavigate();
@@ -54,24 +60,11 @@ export default function PatioPage() {
         refetchInterval: 60_000,
     });
 
-    // Ponte de leitura já existente no módulo `os` (GET /api/equipe) — não criamos outra.
-    const mecanicos = useQuery({
-        queryKey: osKeys.mecanicos(tenant?.id),
-        queryFn: () => osApi.mecanicos(),
-        enabled: patioGeral,
-        staleTime: 5 * 60_000,
-    });
-
     const cards = consulta.data?.itens ?? [];
+    // `cargas` já traz TODO mecânico ativo com a contagem do pátio inteiro (PatioService.CargasAsync
+    // não olha o filtro). Era por isso que a tela também buscava a lista de equipe só para montar um
+    // `Select` de mecânico: a mesma informação, numa segunda chamada HTTP. Saiu.
     const cargas = consulta.data?.cargas ?? [];
-
-    const opcoesDeMecanico = useMemo(
-        () => [
-            { id: "", label: "Todos os mecânicos" },
-            ...(mecanicos.data?.items ?? []).map((m) => ({ id: m.id, label: m.nome })),
-        ],
-        [mecanicos.data],
-    );
 
     async function recarregar() {
         await queryClient.invalidateQueries({ queryKey: execucaoKeys.todas(tenant?.id) });
@@ -90,10 +83,7 @@ export default function PatioPage() {
             if (resultado.tipo === "iniciar" || resultado.tipo === "retomar") {
                 const dados = resultado.dados as Awaited<ReturnType<typeof execucaoApi.iniciar>>;
                 if (dados.fechouAnterior?.osNumero) {
-                    notify.warning(
-                        `Cronômetro da OS #${dados.fechouAnterior.osNumero} foi parado`,
-                        "Só é possível ter um serviço em andamento por vez.",
-                    );
+                    notify.warning(`Cronômetro da OS #${dados.fechouAnterior.osNumero} foi parado`, "Só é possível ter um serviço em andamento por vez.");
                 }
                 notify.success(`Serviço iniciado · OS #${card.os.numero}`);
             } else if (resultado.tipo === "marcar_pronto") {
@@ -103,10 +93,7 @@ export default function PatioPage() {
         },
         onError: (error, { card }) => {
             const motivos = error instanceof ApiError ? (error.data?.motivos as string[] | undefined) : undefined;
-            notify.warning(
-                `Não deu para concluir na OS #${card.os.numero}`,
-                motivos?.length ? motivos[0] : errorMessage(error, "Tente de novo."),
-            );
+            notify.warning(`Não deu para concluir na OS #${card.os.numero}`, motivos?.length ? motivos[0] : errorMessage(error, "Tente de novo."));
         },
     });
 
@@ -127,9 +114,7 @@ export default function PatioPage() {
             <header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h1 className="text-display-xs font-semibold text-primary">Pátio</h1>
-                    <p className="text-md text-tertiary">
-                        {patioGeral ? "Os carros na oficina e quem está com cada um." : "Os carros que estão com você."}
-                    </p>
+                    <p className="text-md text-tertiary">{patioGeral ? "Os carros na oficina e quem está com cada um." : "Os carros que estão com você."}</p>
                 </div>
                 <div className="flex gap-2">
                     {can("execucao.separar_peca") && (
@@ -150,38 +135,29 @@ export default function PatioPage() {
                 </div>
             </header>
 
-            <FilterBar
-                aria-label="Filtro do pátio"
-                options={FILTROS.map((f) => ({ id: f, label: PATIO_FILTER_LABELS[f] }))}
-                value={filtro}
-                onChange={(id) => setFiltro(id as PatioFiltro)}
-            >
-                {patioGeral && (
-                    <div className="flex flex-col gap-2 sm:items-end">
-                        <Select
-                            label="Mecânico"
-                            hideLabel
-                            size="sm"
-                            className="sm:w-56"
-                            options={opcoesDeMecanico}
-                            value={mecanicoId ?? ""}
-                            onChange={(valor) => setMecanicoId(valor || null)}
-                        />
-                        {cargas.length > 0 && (
-                            <p className="text-xs text-tertiary">
-                                {cargas.map((c) => `${c.nome.split(" ")[0]} ${c.abertas}`).join(" · ")}
-                            </p>
-                        )}
-                    </div>
-                )}
-            </FilterBar>
+            {/* Duas filas de filtro, não uma fila com um `Select` pendurado: a de cima é o RECORTE
+                do pátio (Hoje | Todas | Aguardando peças) e a de baixo é QUEM. Empilhadas, as duas
+                cabem em 390 px sem apertar nenhuma, e cada uma rola na horizontal por conta. */}
+            <div className="flex flex-col gap-3">
+                <FilterBar
+                    aria-label="Filtro do pátio"
+                    options={FILTROS.map((f) => ({ id: f, label: PATIO_FILTER_LABELS[f] }))}
+                    value={filtro}
+                    onChange={(id) => setFiltro(id as PatioFiltro)}
+                />
+
+                {patioGeral && <CargaDeMecanicos cargas={cargas} mecanicoId={mecanicoId} onChange={setMecanicoId} />}
+            </div>
 
             {consulta.isError ? (
                 <ErrorState error={consulta.error} onRetry={() => consulta.refetch()} isRetrying={consulta.isFetching} />
             ) : consulta.isLoading ? (
-                <div className="grid gap-4 xl:grid-cols-2">
+                // O esqueleto tem o FORMATO do card de verdade — banner em cima, duas linhas de
+                // texto, chips e o par botão + menu. Esqueleto sem o banner fazia a grade saltar de
+                // altura quando os dados chegavam.
+                <div className={GRADE}>
                     {[0, 1, 2].map((i) => (
-                        <SkeletonCard key={i} lines={2} chips={3} buttons={1} />
+                        <SkeletonCard key={i} media="top" lines={2} chips={3} buttons={2} />
                     ))}
                 </div>
             ) : cards.length === 0 ? (
@@ -192,7 +168,7 @@ export default function PatioPage() {
                     action={filtro !== "todas" ? { label: "Ver todas", onClick: () => setFiltro("todas") } : undefined}
                 />
             ) : (
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className={GRADE}>
                     {cards.map((card) => (
                         <PatioCard
                             key={card.os.id}
@@ -219,12 +195,7 @@ export default function PatioPage() {
                 onPedirPeca={() => setPedindoPeca(pausando)}
             />
 
-            <PartRequestSheet
-                open={!!pedindoPeca}
-                onClose={() => setPedindoPeca(null)}
-                osId={pedindoPeca?.os.id ?? ""}
-                osNumero={pedindoPeca?.os.numero}
-            />
+            <PartRequestSheet open={!!pedindoPeca} onClose={() => setPedindoPeca(null)} osId={pedindoPeca?.os.id ?? ""} osNumero={pedindoPeca?.os.numero} />
         </div>
     );
 }

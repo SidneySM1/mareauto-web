@@ -340,7 +340,24 @@ export default function RadarPage() {
             {/* O cabeçalho do deck é uma das superfícies que usam o degradê (como acento, translúcido). */}
             <div className="absolute inset-0 -z-10 bg-radar-soft" aria-hidden="true" />
 
-            <Button color="tertiary" size="lg" className="min-h-11 min-w-11" iconLeading={XClose} aria-label="Sair do Radar" onClick={() => navigate("/")} />
+            {/* SAIR DO RADAR — só no celular (`lg:hidden`), e isso foi verificado, não suposto.
+                No celular `/radar` é rota de tela cheia (`FULLSCREEN_ROUTE_PATTERNS`): o header e a
+                barra inferior se escondem, e sem este X não há como sair da tela.
+                No desktop é o contrário: a barra lateral do sistema (`AppSidebar`, `hidden lg:flex`)
+                é renderizada pelo `AppLayout` em TODA rota, inclusive nesta, e nos DOIS modos do
+                Radar — deck e lista são os dois retornos desta mesma página, dentro do mesmo
+                `<main>`, e nenhum deles cobre a tela (o deck é `flex h-dvh`, não `fixed inset-0`).
+                Então Início, OS e Pátio estão ali ao lado o tempo todo, e o X virava um botão de
+                fechar modal numa tela que não é modal — e nem na borda: colado na coluna de
+                filtros, no meio da tela. */}
+            <Button
+                color="tertiary"
+                size="lg"
+                className="min-h-11 min-w-11 lg:hidden"
+                iconLeading={XClose}
+                aria-label="Sair do Radar"
+                onClick={() => navigate("/")}
+            />
 
             <div className="min-w-0 flex-1 text-center">
                 <p className="text-sm font-semibold text-primary">
