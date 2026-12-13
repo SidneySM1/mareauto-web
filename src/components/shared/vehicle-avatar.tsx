@@ -54,7 +54,7 @@ export function VehicleAvatar({ fotoUrl, fotos = [], category, brand, logoUrl, d
                     className="size-full object-cover"
                 />
             ) : (
-                <SilhuetaDoVeiculo category={category} className="h-1/2 w-auto text-fg-quaternary" />
+                <SilhuetaDoVeiculo category={category} className="h-1/2 w-full text-fg-quaternary" />
             )}
 
             {/* A bandeira entra como selo do avatar: a marca continua reconhecível de longe, que é o

@@ -28,7 +28,12 @@ describe("VehicleAvatar", () => {
     it("sem foto real mostra a SILHUETA, e nunca a foto do modelo", () => {
         const html = render(<VehicleAvatar fotoUrl={null} category="Car" brand="Honda" descricao="Honda Civic 2008" />);
 
-        expect(html).toContain("<svg");
+        // A silhueta é uma MÁSCARA, não um `<svg>` embutido: o arquivo dá a forma e o CSS dá a cor
+        // (`bg-current`), que é o que a faz seguir o tema. Trocar a máscara por `<img>` deixaria um
+        // carro preto no tema escuro — por isso a afirmação é sobre a máscara, não sobre a imagem.
+        expect(html).toContain("mask-image");
+        expect(html).toContain("sedan.svg");
+        expect(html).toContain("bg-current");
         // Nenhuma FOTO do carro (a `<img>` que sobra é a bandeira da marca, que é outra coisa), e
         // nada de rota de prévia do modelo entrando por baixo.
         expect(html).not.toContain("Foto do Honda Civic 2008");

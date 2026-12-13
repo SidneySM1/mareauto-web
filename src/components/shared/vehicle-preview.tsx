@@ -5,6 +5,9 @@
 // que responde `204` quando não há foto. `<img>` com 204 dispara `onError`, e aí entra o fallback:
 // silhueta por categoria + a bandeira da marca (TELAS §0). Nunca fica um retângulo vazio.
 import { useEffect, useState } from "react";
+import picapeSvg from "@/assets/veiculos/picape.svg";
+import sedanSvg from "@/assets/veiculos/sedan.svg";
+import suvSvg from "@/assets/veiculos/suv.svg";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import type { VehicleCategory } from "@/lib/api/types";
 import { previewImageUrl } from "@/lib/api/veiculos";
@@ -57,12 +60,7 @@ export function VehiclePreview({
 
     return (
         <figure className={cx("flex flex-col gap-1.5", className)}>
-            <div
-                className={cx(
-                    "relative w-full overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary ring-inset",
-                    ALTURAS[size],
-                )}
-            >
+            <div className={cx("relative w-full overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary ring-inset", ALTURAS[size])}>
                 {url && estado !== "falhou" && (
                     <img
                         src={url}
@@ -80,7 +78,7 @@ export function VehiclePreview({
 
                 {estado !== "ok" && (
                     <div className="absolute inset-0 flex items-center justify-center">
-                        <SilhuetaDoVeiculo category={category} className="h-1/2 w-auto text-fg-quaternary" />
+                        <SilhuetaDoVeiculo category={category} className="h-1/2 w-full text-fg-quaternary" />
                     </div>
                 )}
 
@@ -97,46 +95,64 @@ export function VehiclePreview({
 }
 
 /**
- * Silhueta por categoria, em SVG com tokens de cor (sem imagem externa, funciona offline e nos dois
- * temas). Moto tem desenho próprio; o resto compartilha a silhueta de carro com proporções diferentes.
+ * A arte por categoria. Van e utilitário leve dividem a do SUV — são as três altas, e numa silhueta
+ * de 24 px a diferença entre elas não existe. Categoria nova sem arte cai no sedã: melhor um carro
+ * genérico que um buraco na linha.
+ */
+const ARTE: Partial<Record<VehicleCategory, string>> = {
+    Car: sedanSvg,
+    Suv: suvSvg,
+    Van: suvSvg,
+    LightUtility: suvSvg,
+    Pickup: picapeSvg,
+};
+
+/**
+ * Silhueta por categoria.
+ *
+ * POR QUE MÁSCARA CSS E NÃO `<img>`: as artes são arquivos de uma cor só, servidos pelo Vite com
+ * hash no nome (portanto guardados pelo navegador e pelo service worker). Um `<img>` as mostraria
+ * com a cor que está DENTRO do arquivo — preto —, e isso é um carro preto num card escuro. Como
+ * `mask-image` o arquivo entrega só a FORMA, e quem pinta é o CSS: `bg-current` faz a silhueta
+ * seguir a cor do texto, e com ela o tema, exatamente como o desenho antigo fazia com `currentColor`.
+ *
+ * POR QUE NÃO FICARAM EMBUTIDAS, como a moto: são ilustrações traçadas, com 260 a 335 caminhos cada
+ * (ver `scripts/silhuetas.mjs`). Embutidas seriam ~250 KB dentro do pacote de JavaScript, baixados e
+ * analisados a cada carregamento. Como arquivo são 54 KB em gzip, pedidos uma vez e guardados.
+ *
+ * A MOTO CONTINUA SENDO DESENHO DE LINHA, porque não há arte traçada dela. É a única categoria em
+ * outro estilo, e isto está anotado em vez de escondido: numa oficina de carros ela é rara, mas
+ * quando aparecer vai destoar das vizinhas.
  */
 export function SilhuetaDoVeiculo({ category, className }: { category?: VehicleCategory | null; className?: string }) {
-    if (category === "Motorcycle") {
+    if (category !== "Motorcycle") {
+        const arte = ARTE[category ?? "Car"] ?? sedanSvg;
         return (
-            <svg viewBox="0 0 64 36" fill="none" aria-hidden="true" className={className}>
-                <circle cx="13" cy="26" r="7.5" stroke="currentColor" strokeWidth="2.5" />
-                <circle cx="51" cy="26" r="7.5" stroke="currentColor" strokeWidth="2.5" />
-                <path
-                    d="M13 26l9-12h10l6 8h13M30 14l-4-6h8M43 22l5-9h6"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                />
-            </svg>
+            <span
+                aria-hidden="true"
+                // `bg-current` é a tinta, a máscara é o recorte. `contain` mantém a proporção dentro
+                // da caixa que o chamador deu, então a mesma arte serve ao avatar de 24 px e à prévia
+                // de 300 px sem arquivo separado.
+                className={cx("block bg-current", className)}
+                style={{
+                    maskImage: `url(${arte})`,
+                    WebkitMaskImage: `url(${arte})`,
+                    maskSize: "contain",
+                    WebkitMaskSize: "contain",
+                    maskRepeat: "no-repeat",
+                    WebkitMaskRepeat: "no-repeat",
+                    maskPosition: "center",
+                    WebkitMaskPosition: "center",
+                }}
+            />
         );
     }
 
-    const alto = category === "Suv" || category === "Van" || category === "LightUtility";
-    const picape = category === "Pickup";
-
     return (
-        <svg viewBox="0 0 64 28" fill="none" aria-hidden="true" className={className}>
-            <path
-                d={
-                    picape
-                        ? "M4 20h3m50 0h3M7 20V13l6-6h11l3 6h6v7M36 13h22v7"
-                        : alto
-                          ? "M4 20h3m50 0h3M7 20v-8l7-7h20l8 7h12v8"
-                          : "M4 20h3m50 0h3M7 20v-6l9-6h18l10 6h12v6"
-                }
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            />
-            <circle cx="16" cy="21" r="4.5" stroke="currentColor" strokeWidth="2.5" />
-            <circle cx="48" cy="21" r="4.5" stroke="currentColor" strokeWidth="2.5" />
+        <svg viewBox="0 0 64 36" fill="none" aria-hidden="true" className={className}>
+            <circle cx="13" cy="26" r="7.5" stroke="currentColor" strokeWidth="2.5" />
+            <circle cx="51" cy="26" r="7.5" stroke="currentColor" strokeWidth="2.5" />
+            <path d="M13 26l9-12h10l6 8h13M30 14l-4-6h8M43 22l5-9h6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
     );
 }

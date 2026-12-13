@@ -218,7 +218,7 @@ export function RadarCard({
 
                 {imagemOk !== "ok" && (
                     <div className="absolute inset-0 flex items-center justify-center">
-                        <SilhuetaDoVeiculo category={veiculo?.categoria} className="h-1/2 w-auto text-fg-quaternary" />
+                        <SilhuetaDoVeiculo category={veiculo?.categoria} className="h-1/2 w-full text-fg-quaternary" />
                     </div>
                 )}
 
