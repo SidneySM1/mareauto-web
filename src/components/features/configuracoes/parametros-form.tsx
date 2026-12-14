@@ -11,7 +11,7 @@ import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { MoneyInput } from "@/components/shared/money-input";
 import { PercentInput } from "@/components/shared/percent-input";
-import { ApiError } from "@/lib/api";
+import { camposComErro } from "@/lib/api/campos-com-erro";
 import type { ConfiguracoesCompletas, ParametrosBody } from "@/lib/api/configuracoes";
 import type { TenantParametros } from "@/lib/api/types";
 import {
@@ -99,10 +99,6 @@ export interface ParametrosFormProps {
 }
 
 /** Erros por campo do `400 validacao` (API §0). */
-function camposComErro(erro: unknown): Record<string, string> {
-    return erro instanceof ApiError ? (erro.fields ?? {}) : {};
-}
-
 export function ParametrosForm({ dados, podeEditar, salvando, avisos, erro, onSalvar }: ParametrosFormProps) {
     const [form, setForm] = useState<TenantParametros>(dados.parametros);
     const original = useRef(dados.parametros);
@@ -146,9 +142,7 @@ export function ParametrosForm({ dados, podeEditar, salvando, avisos, erro, onSa
                                     <li key={chave} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
                                         <div className="min-w-0">
                                             <p className="text-sm font-medium text-secondary">{CFG_PARAMETRO_LABELS[chave]}</p>
-                                            {CFG_PARAMETRO_DICAS[chave] && (
-                                                <p className="mt-0.5 text-xs text-tertiary">{CFG_PARAMETRO_DICAS[chave]}</p>
-                                            )}
+                                            {CFG_PARAMETRO_DICAS[chave] && <p className="mt-0.5 text-xs text-tertiary">{CFG_PARAMETRO_DICAS[chave]}</p>}
                                         </div>
                                         <Toggle
                                             size="md"
@@ -182,13 +176,7 @@ export function ParametrosForm({ dados, podeEditar, salvando, avisos, erro, onSa
             })}
 
             <Secao titulo="Salvar alterações" descricao="Vale para as próximas OS; nada do que já aconteceu muda.">
-                <BarraDeSalvar
-                    sujo={sujo}
-                    salvando={salvando}
-                    podeEditar={podeEditar}
-                    onSalvar={salvar}
-                    onDescartar={() => setForm(original.current)}
-                />
+                <BarraDeSalvar sujo={sujo} salvando={salvando} podeEditar={podeEditar} onSalvar={salvar} onDescartar={() => setForm(original.current)} />
             </Secao>
         </div>
     );

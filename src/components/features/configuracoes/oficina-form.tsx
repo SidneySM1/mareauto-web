@@ -2,13 +2,14 @@
 // É o cadastro que aparece no WhatsApp do cliente e no topo das páginas públicas /p/*, então o
 // nome e o logo têm peso maior do que "mais um formulário".
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
-import { Trash01, UploadCloud02 } from "@untitledui/icons";
 import { useMutation } from "@tanstack/react-query";
+import { Trash01, UploadCloud02 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { PhoneInput } from "@/components/shared/phone-input";
 import { errorMessage } from "@/lib/api";
+import { camposComErro } from "@/lib/api/campos-com-erro";
 import { type ConfiguracoesCompletas, type OficinaBody, configuracoesApi } from "@/lib/api/configuracoes";
 import { CFG_FUSOS } from "@/lib/labels/configuracoes";
 import { notify } from "@/lib/notify";
@@ -20,6 +21,15 @@ export interface OficinaFormProps {
     podeEditar: boolean;
     salvando: boolean;
     avisos: readonly string[];
+    /**
+     * Último erro da gravação, para o `fields` do 400 virar mensagem CAMPO A CAMPO.
+     *
+     * Faltava, e era o defeito relatado em 13/12/2026: o dono salvou com o CNPJ todo em zeros e
+     * levou "Confira os campos destacados" sem campo nenhum destacado. O servidor mandava
+     * `{"cnpj": "CNPJ inválido. Confira os 14 dígitos."}`; esta aba era a única das cinco que não
+     * recebia o erro, então não tinha o que destacar.
+     */
+    erro?: unknown;
     onSalvar: (body: OficinaBody) => void;
 }
 
@@ -64,7 +74,7 @@ function doDados(d: ConfiguracoesCompletas): Rascunho {
 /** 2 MB: o logo entra em mensagem e em impressão; arquivo maior que isso é sempre desperdício. */
 const MAX_LOGO_MB = 2;
 
-export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: OficinaFormProps) {
+export function OficinaForm({ dados, podeEditar, salvando, avisos, erro, onSalvar }: OficinaFormProps) {
     const [form, setForm] = useState<Rascunho>(() => doDados(dados));
     const original = useRef(form);
     const arquivoRef = useRef<HTMLInputElement>(null);
@@ -77,7 +87,25 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
         original.current = novo;
     }, [dados]);
 
-    const set = <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => setForm((f) => ({ ...f, [campo]: valor }));
+    // OS CAMPOS QUE O SERVIDOR RECUSOU, pelo nome que ele usou. As chaves do `fields` são as do
+    // corpo (`cnpj`, `email`, `cep`…) e batem com as do rascunho — é o que permite ligar um no
+    // outro sem tabela de tradução no meio.
+    const erros = camposComErro(erro);
+
+    // Digitar no campo recusado APAGA o destaque dele, e só dele.
+    //
+    // Sem isto o vermelho ficaria preso até a próxima gravação: a pessoa corrige o CNPJ, continua
+    // vendo "CNPJ inválido" embaixo do campo já certo, e deixa de confiar no aviso — que é o
+    // mesmo que não ter aviso.
+    const [corrigidos, setCorrigidos] = useState<Set<string>>(new Set());
+    useEffect(() => setCorrigidos(new Set()), [erro]);
+
+    const erroDoCampo = (campo: string) => (corrigidos.has(campo) ? undefined : erros[campo]);
+
+    const set = <K extends keyof Rascunho>(campo: K, valor: Rascunho[K]) => {
+        setCorrigidos((c) => (c.has(campo as string) ? c : new Set(c).add(campo as string)));
+        setForm((f) => ({ ...f, [campo]: valor }));
+    };
 
     const sujo = (Object.keys(form) as (keyof Rascunho)[]).some((k) => form[k] !== original.current[k]);
 
@@ -140,7 +168,8 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
                         value={form.nomeFantasia}
                         onChange={(v) => set("nomeFantasia", v)}
                         isDisabled={!podeEditar}
-                        hint="Usado nas mensagens quando preenchido."
+                        hint={erroDoCampo("nomeFantasia") ?? "Usado nas mensagens quando preenchido."}
+                        isInvalid={!!erroDoCampo("nomeFantasia")}
                         placeholder="Maré Auto"
                     />
                     <Input
@@ -150,6 +179,8 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
                         isDisabled={!podeEditar}
                         inputMode="numeric"
                         placeholder="00.000.000/0000-00"
+                        isInvalid={!!erroDoCampo("cnpj")}
+                        hint={erroDoCampo("cnpj")}
                     />
                     <PhoneInput
                         label="WhatsApp da oficina"
@@ -159,6 +190,11 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
                         // pessoa está digitando no meio do número.
                         onChange={(e164, cru) => set("telefone", e164 ?? cru)}
                         isDisabled={!podeEditar}
+                        // `error` e não `isInvalid`: o `PhoneInput` foi feito com uma prop para
+                        // exatamente este caso ("erro vindo de fora, ex.: `fields.telefone` da
+                        // API") e ela tem prioridade sobre a validação local dele. Nenhuma aba de
+                        // Configurações a usava.
+                        error={erroDoCampo("telefone")}
                         hint="Vira o botão “Falar com a oficina” nas páginas do cliente."
                     />
                     <Input
@@ -168,6 +204,8 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
                         onChange={(v) => set("email", v)}
                         isDisabled={!podeEditar}
                         placeholder="contato@oficina.com.br"
+                        isInvalid={!!erroDoCampo("email")}
+                        hint={erroDoCampo("email")}
                     />
                     <Select
                         label="Fuso horário"
@@ -250,18 +288,65 @@ export function OficinaForm({ dados, podeEditar, salvando, avisos, onSalvar }: O
                         isDisabled={!podeEditar}
                         inputMode="numeric"
                         placeholder="60000000"
+                        isInvalid={!!erroDoCampo("cep")}
+                        hint={erroDoCampo("cep")}
                     />
-                    <Input label="Logradouro" value={form.logradouro} onChange={(v) => set("logradouro", v)} isDisabled={!podeEditar} />
-                    <Input label="Número" value={form.numero} onChange={(v) => set("numero", v)} isDisabled={!podeEditar} />
-                    <Input label="Complemento" value={form.complemento} onChange={(v) => set("complemento", v)} isDisabled={!podeEditar} />
-                    <Input label="Bairro" value={form.bairro} onChange={(v) => set("bairro", v)} isDisabled={!podeEditar} />
-                    <Input label="Cidade" value={form.cidade} onChange={(v) => set("cidade", v)} isDisabled={!podeEditar} />
+                    <Input
+                        label="Logradouro"
+                        value={form.logradouro}
+                        onChange={(v) => set("logradouro", v)}
+                        isDisabled={!podeEditar}
+                        isInvalid={!!erroDoCampo("logradouro")}
+                        hint={erroDoCampo("logradouro")}
+                    />
+                    <Input
+                        label="Número"
+                        value={form.numero}
+                        onChange={(v) => set("numero", v)}
+                        isDisabled={!podeEditar}
+                        isInvalid={!!erroDoCampo("numero")}
+                        hint={erroDoCampo("numero")}
+                    />
+                    <Input
+                        label="Complemento"
+                        value={form.complemento}
+                        onChange={(v) => set("complemento", v)}
+                        isDisabled={!podeEditar}
+                        isInvalid={!!erroDoCampo("complemento")}
+                        hint={erroDoCampo("complemento")}
+                    />
+                    <Input
+                        label="Bairro"
+                        value={form.bairro}
+                        onChange={(v) => set("bairro", v)}
+                        isDisabled={!podeEditar}
+                        isInvalid={!!erroDoCampo("bairro")}
+                        hint={erroDoCampo("bairro")}
+                    />
+                    <Input
+                        label="Cidade"
+                        value={form.cidade}
+                        onChange={(v) => set("cidade", v)}
+                        isDisabled={!podeEditar}
+                        isInvalid={!!erroDoCampo("cidade")}
+                        hint={erroDoCampo("cidade")}
+                    />
                     <Input
                         label="UF"
                         value={form.uf}
-                        onChange={(v) => set("uf", v.replace(/[^A-Za-z]/g, "").slice(0, 2).toUpperCase())}
+                        onChange={(v) =>
+                            set(
+                                "uf",
+                                v
+                                    .replace(/[^A-Za-z]/g, "")
+                                    .slice(0, 2)
+                                    .toUpperCase(),
+                            )
+                        }
                         isDisabled={!podeEditar}
                         placeholder="CE"
+                        isInvalid={!!erroDoCampo("uf")}
+                        hint={erroDoCampo("uf")}
                     />
                 </Campos>
                 <BarraDeSalvar

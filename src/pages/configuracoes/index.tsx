@@ -28,6 +28,7 @@ import { MaintenanceTypesPanel } from "@/components/features/manutencao/maintena
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonList } from "@/components/shared/skeleton-list";
 import { errorMessage } from "@/lib/api";
+import { camposComErro } from "@/lib/api/campos-com-erro";
 import {
     type ChipsBody,
     type ConfiguracoesCompletas,
@@ -40,7 +41,7 @@ import {
     configuracoesKeys,
 } from "@/lib/api/configuracoes";
 import { useAuth } from "@/lib/auth";
-import { type AbaDeConfiguracoes, CFG_ABAS } from "@/lib/labels/configuracoes";
+import { type AbaDeConfiguracoes, CFG_ABAS, CFG_ROTULOS_DE_CAMPO } from "@/lib/labels/configuracoes";
 import { notify } from "@/lib/notify";
 import { NiveisAtalho } from "@/pages/niveis/routes";
 
@@ -91,9 +92,28 @@ export default function ConfiguracoesPage() {
         [queryClient, tenantId],
     );
 
+    // "CONFIRA OS CAMPOS DESTACADOS" SÓ QUANDO HÁ DESTAQUE.
+    //
+    // Relato do dono em 13/12/2026: salvou com o CNPJ todo em zeros, leu "Confira os campos
+    // destacados" e *"não destacou campo nenhum"*. Eram duas falhas somadas — a aba Oficina não
+    // recebia o erro (agora recebe) e o aviso prometia um destaque que ele não tinha como saber se
+    // existia. Mandar procurar algo que não está lá é pior que um aviso genérico: a pessoa varre a
+    // tela inteira e conclui que o sistema travou.
+    //
+    // Com campo, o aviso diz QUAL é, pelo rótulo. Sem campo, nem menciona destaque.
     const aoFalhar = useCallback((titulo: string, e: unknown) => {
         setErro(e);
-        notify.warning(titulo, errorMessage(e));
+
+        const campos = Object.keys(camposComErro(e));
+        if (campos.length === 0) {
+            notify.warning(titulo, errorMessage(e));
+            return;
+        }
+
+        notify.warning(
+            campos.length === 1 ? "Confira o campo destacado" : "Confira os campos destacados",
+            campos.map((c) => CFG_ROTULOS_DE_CAMPO[c] ?? c).join(", "),
+        );
     }, []);
 
     const oficina = useMutation({
@@ -158,6 +178,7 @@ export default function ConfiguracoesPage() {
                             podeEditar={podeEditar}
                             salvando={oficina.isPending}
                             avisos={avisos}
+                            erro={erro}
                             onSalvar={(body) => oficina.mutate(body)}
                         />
                     )}

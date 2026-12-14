@@ -214,3 +214,29 @@ export const cfgModuloDescricao = (modulo: keyof ModulosFlags) => CFG_MODULO_DES
 
 /** Texto do contador de um campo com limite ("1.234 de 8.000"). */
 export const cfgContador = (atual: number, maximo: number) => `${atual.toLocaleString("pt-BR")} de ${maximo.toLocaleString("pt-BR")}`;
+
+/**
+ * NOME DO CAMPO COMO A PESSOA O VÊ, para o aviso de validação poder dizer qual é.
+ *
+ * As chaves são as do corpo da API (o `fields` do 400 usa exatamente estas); os valores são os
+ * rótulos da tela. Sem esta tradução o aviso diria "cnpj, nomeFantasia" — nomes de programador numa
+ * mensagem lida por quem cuida da oficina.
+ *
+ * Campo que não estiver aqui aparece com o nome cru em vez de sumir: um aviso feio é recuperável,
+ * um campo recusado em silêncio não.
+ */
+export const CFG_ROTULOS_DE_CAMPO: Record<string, string> = {
+    nome: "Razão social",
+    nomeFantasia: "Nome fantasia",
+    cnpj: "CNPJ",
+    telefone: "WhatsApp da oficina",
+    email: "E-mail",
+    timezone: "Fuso horário",
+    logradouro: "Logradouro",
+    numero: "Número",
+    complemento: "Complemento",
+    bairro: "Bairro",
+    cidade: "Cidade",
+    uf: "UF",
+    cep: "CEP",
+};
