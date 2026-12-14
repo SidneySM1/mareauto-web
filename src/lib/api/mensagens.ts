@@ -270,4 +270,25 @@ export const mensagensKeys = {
     filaItem: (tenantId: string | null, id: string) => ["mensagens", tenantId, "fila", id] as const,
     notificacoes: (tenantId: string | null, filtros: { naoLidas?: boolean; eventKey?: string; page?: number }) => ["notificacoes", tenantId, filtros] as const,
     contador: (tenantId: string | null) => ["notificacoes", tenantId, "contador"] as const,
+    chaveDePush: (tenantId: string | null) => ["notificacoes", tenantId, "push-chave"] as const,
+};
+
+// ── Push no navegador (`/api/push`) ────────────────────────────────────────
+
+export interface ChaveDePush {
+    /** O servidor tem par VAPID. `false` = push desligado nesta instalação, e o motivo vem em `motivo`. */
+    configurado: boolean;
+    chavePublica: string | null;
+    motivo: string | null;
+}
+
+export const pushApi = {
+    /** Sem autenticação de papel: todo mundo da equipe pode receber aviso no próprio aparelho. */
+    chave: () => request<ChaveDePush>("/push/chave"),
+
+    inscrever: (body: { endpoint: string; p256dh: string; auth: string }) =>
+        request<{ id: string; criadaEm: string }>("/push/inscricoes", { method: "POST", body }),
+
+    /** POST e não DELETE: o endpoint vai no corpo (ver `PushEndpoints`). */
+    remover: (endpoint: string) => request<{ removidas: number }>("/push/inscricoes/remover", { method: "POST", body: { endpoint } }),
 };

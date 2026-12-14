@@ -13,6 +13,7 @@ import { CommandPalette, commandPalette } from "@/components/shared/command-pale
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import { useAuth } from "@/lib/auth";
 import { aplicarMetadados } from "@/lib/metadados";
+import { MENSAGEM_NAVEGAR } from "@/lib/push";
 import { SettingsProvider, useSettings } from "@/lib/settings";
 import { agendaNavItems } from "@/pages/agenda/routes";
 import { auditoriaNavItems } from "@/pages/auditoria/routes";
@@ -32,8 +33,8 @@ import { execucaoNavItems } from "@/pages/patio/routes";
 import { pesquisaNavItems } from "@/pages/pesquisas/routes";
 import { portfolioNavItems } from "@/pages/portfolio/routes";
 import { radarNavItems } from "@/pages/radar/routes";
-import { tecnicoNavItems } from "@/pages/tecnico/routes";
 import { relatoriosNavItems } from "@/pages/relatorios/routes";
+import { tecnicoNavItems } from "@/pages/tecnico/routes";
 import { veiculosNavItems } from "@/pages/veiculos/routes";
 import { cx } from "@/utils/cx";
 
@@ -143,6 +144,22 @@ function Shell() {
         setMoreOpen(false);
         setShortcutsOpen(false);
     }, [location.pathname]);
+
+    // Clique num aviso do navegador (Web Push). O `sw.js` acha esta aba, manda o link e a troca de
+    // tela acontece AQUI, pelo router — e não com `client.navigate()` lá no worker, que recarregaria
+    // a página inteira e jogaria fora o check-in em andamento. Ver `decidirClique` em `public/sw.js`.
+    useEffect(() => {
+        if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+        function aoReceber(evento: MessageEvent) {
+            const dados = evento.data as { tipo?: string; link?: string } | null;
+            if (!dados || dados.tipo !== MENSAGEM_NAVEGAR) return;
+            // Só caminho relativo: o worker já filtra, e repetir aqui é barato perto de um
+            // `navigate` para fora do app vindo de uma mensagem.
+            if (typeof dados.link === "string" && dados.link.startsWith("/")) navigate(dados.link);
+        }
+        navigator.serviceWorker.addEventListener("message", aoReceber);
+        return () => navigator.serviceWorker.removeEventListener("message", aoReceber);
+    }, [navigate]);
 
     const openSearch = () => commandPalette.open();
     const sidebarProps = { items, activeUrl: location.pathname, badges, onOpenSearch: openSearch, canCreate, user, tenant, onLogout: logout };

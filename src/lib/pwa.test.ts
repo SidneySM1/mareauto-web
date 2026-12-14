@@ -8,8 +8,15 @@ import indexHtml from "../../index.html?raw";
 import manifestTexto from "../../public/manifest.webmanifest?raw";
 import swTexto from "../../public/sw.js?raw";
 
-/** O arquivo sem os comentários — para procurar CÓDIGO sem esbarrar no texto que fala dele. */
-const swSemComentarios = swTexto.replace(/^\s*\/\/.*$/gm, "");
+/**
+ * O arquivo sem os comentários — para procurar CÓDIGO sem esbarrar no texto que fala dele.
+ *
+ * Os blocos `/* … *\/` também saem, e não só as linhas `//`: o worker ganhou JSDoc nas funções de
+ * push, e a primeira delas que CITOU `skipWaiting()` numa frase derrubou o teste de "o install não
+ * assume o controle sozinho". Um teste que falha porque alguém escreveu o nome da função num
+ * comentário mede a prosa, não o código.
+ */
+const swSemComentarios = swTexto.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("deveRegistrarServiceWorker", () => {
     const base = { producao: true, temServiceWorker: true, contextoSeguro: true };

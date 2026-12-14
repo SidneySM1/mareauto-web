@@ -20,7 +20,7 @@
 //
 // Versão do cache: SUBIR A CADA MUDANÇA NESTE ARQUIVO ou no conjunto pré-cacheado. O `activate`
 // apaga todo cache com o prefixo e versão diferente — é assim que um deploy limpa o anterior.
-const VERSAO = "v1";
+const VERSAO = "v2";
 const PREFIXO_DO_CACHE = "mare-auto-";
 const NOME_DO_CACHE = PREFIXO_DO_CACHE + VERSAO;
 
@@ -34,6 +34,12 @@ const PRE_CACHE = [CASCA, "/manifest.webmanifest", "/favicon.svg", "/brand/logo.
 
 /** Mensagem que a UI manda quando o usuário toca "Atualizar agora" (ver `src/lib/pwa.ts`). */
 const MENSAGEM_ATUALIZAR = "mare-pwa-atualizar";
+
+/** Mensagem que ESTE worker manda para a aba quando alguém clica num aviso (ver `src/lib/push.ts`). */
+const MENSAGEM_NAVEGAR = "mare-push-navegar";
+
+/** O que aparece quando o push chega sem carga legível (ver `lerCarga`). */
+const AVISO_GENERICO = { titulo: "Maré Auto", corpo: "Você tem um aviso novo.", link: "/notificacoes", tag: "mare-generico", severidade: "Info" };
 
 /**
  * Decide a estratégia de uma requisição. Função PURA e sem dependência do escopo do worker —
@@ -188,7 +194,154 @@ self.addEventListener("fetch", (evento) => {
     evento.respondWith(responderRevalidando(pedido, evento));
 });
 
+// ── NOTIFICAÇÃO NO NAVEGADOR (Web Push) ────────────────────────────────────────────────────────
+//
+// Quem manda é o `PushWorker` da API, espelhando o canal "Sino" das Regras de mensagem — e só para
+// a EQUIPE. O cliente é avisado por WhatsApp, que chega sem ele instalar nem permitir nada.
+//
+// A carga vem CIFRADA ponta a ponta (RFC 8291): o serviço de push do navegador (FCM, Mozilla, WNS)
+// encaminha sem conseguir ler o título nem o corpo. O formato dos campos é contrato com
+// `MareAuto.Infrastructure/Services/Push/CargaDePush.cs`.
+
+/**
+ * Lê a carga do push. Função PURA — recebe o texto já extraído, não o `PushEvent`.
+ *
+ * Push sem carga legível ACONTECE e não pode sumir calado: alguns serviços mandam push vazio para
+ * conferir a inscrição, e o navegador exige que todo `push` termine em uma notificação visível (se
+ * não mostrar nada, o Chrome mostra "Este site foi atualizado em segundo plano" por você, que é
+ * pior). Daí o aviso genérico apontando para /notificacoes, onde está a lista de verdade.
+ *
+ * @param {string | null | undefined} texto
+ * @returns {{ titulo: string, corpo: string, link: string, tag: string, severidade: string }}
+ */
+function lerCarga(texto) {
+    if (!texto) return AVISO_GENERICO;
+    let carga;
+    try {
+        carga = JSON.parse(texto);
+    } catch {
+        return AVISO_GENERICO;
+    }
+    if (!carga || typeof carga !== "object" || typeof carga.titulo !== "string" || carga.titulo === "") return AVISO_GENERICO;
+    return {
+        titulo: carga.titulo,
+        corpo: typeof carga.corpo === "string" ? carga.corpo : "",
+        // Link de outra origem é descartado: a carga é cifrada, mas um link absoluto na notificação
+        // viraria um clique que leva para fora do app — não há motivo para isso existir.
+        link: typeof carga.link === "string" && carga.link.startsWith("/") ? carga.link : AVISO_GENERICO.link,
+        tag: typeof carga.tag === "string" && carga.tag !== "" ? carga.tag : AVISO_GENERICO.tag,
+        severidade: typeof carga.severidade === "string" ? carga.severidade : "Info",
+    };
+}
+
+self.addEventListener("push", (evento) => {
+    const texto = evento.data ? evento.data.text() : null;
+    const carga = lerCarga(texto);
+
+    evento.waitUntil(
+        self.registration.showNotification(carga.titulo, {
+            body: carga.corpo,
+            // Já está no PRE_CACHE: o aviso tem ícone mesmo quando chega sem rede.
+            icon: "/icons/icone-192.png",
+            // SEM `badge`: o ícone monocromático que o Android pede para a barra de status não
+            // existe neste projeto, e passar o colorido faz o Android renderizar um borrão branco.
+            // Melhor o ícone padrão do navegador do que um borrão.
+            //
+            // A TAG faz o aviso novo SUBSTITUIR o anterior da mesma coisa em vez de empilhar: três
+            // peças chegando para a OS #96 viram um aviso, não três.
+            tag: carga.tag,
+            // `renotify` com tag: substitui E apita de novo. Sem isto o segundo aviso troca o texto
+            // em silêncio, e quem está com o celular no bolso não fica sabendo.
+            renotify: true,
+            // Crítico fica na tela até alguém tocar; o resto some sozinho. Quem está debaixo de um
+            // carro não pode depender de ver o aviso passar.
+            requireInteraction: carga.severidade === "Critical",
+            data: { link: carga.link },
+        }),
+    );
+});
+
+/**
+ * Decide o que fazer com o clique. Função PURA, e é a decisão que o teste cobre caso a caso.
+ *
+ * - `"focar"`           → já existe aba NESTA tela: só trazer para a frente.
+ * - `"focar-e-navegar"` → existe aba do app em OUTRA tela: trazer para a frente e pedir à aba que
+ *                         navegue por dentro (ver abaixo).
+ * - `"abrir"`           → não há aba nenhuma: abrir uma no link.
+ *
+ * POR QUE NÃO `cliente.navigate(link)` NA ABA ACHADA, que seria o caminho curto: `navigate` faz
+ * CARGA COMPLETA da página. O mecânico pode estar no meio do check-in com seis fotos tiradas e nada
+ * salvo — é a mesma razão pela qual este worker não tem `skipWaiting()`. Mandando a mensagem, o
+ * router do React troca de tela sem recarregar e o rascunho sobrevive.
+ *
+ * @param {Array<{ url: string }>} janelas
+ * @param {string} link caminho relativo do aviso (ex.: "/os/123")
+ * @param {string} origem `self.location.origin`
+ * @returns {{ acao: "focar" | "focar-e-navegar" | "abrir", indice: number }}
+ */
+function decidirClique(janelas, link, origem) {
+    const alvo = new URL(link, origem).href;
+    const doApp = [];
+
+    for (let i = 0; i < janelas.length; i++) {
+        let endereco;
+        try {
+            endereco = new URL(janelas[i].url);
+        } catch {
+            continue;
+        }
+        if (endereco.origin !== origem) continue;
+        if (endereco.href === alvo) return { acao: "focar", indice: i };
+        doApp.push(i);
+    }
+
+    if (doApp.length === 0) return { acao: "abrir", indice: -1 };
+    // A primeira aba do app: `matchAll` devolve as mais recentemente focadas primeiro, então esta é
+    // a aba em que a pessoa estava — e é nela que ela espera a tela trocar.
+    return { acao: "focar-e-navegar", indice: doApp[0] };
+}
+
+self.addEventListener("notificationclick", (evento) => {
+    // Fechar primeiro: no Android o aviso fica na bandeja se o handler demorar, e a pessoa toca duas
+    // vezes achando que não funcionou.
+    evento.notification.close();
+    const link = (evento.notification.data && evento.notification.data.link) || "/notificacoes";
+
+    evento.waitUntil(
+        (async () => {
+            // `includeUncontrolled: true` porque a aba aberta ANTES deste worker assumir o controle
+            // não aparece sem isso — e é justamente a aba que o pessoal da oficina deixa aberta o dia
+            // inteiro.
+            const janelas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+            const decisao = decidirClique(janelas, link, self.location.origin);
+
+            if (decisao.acao === "abrir") {
+                await self.clients.openWindow(link);
+                return;
+            }
+
+            const janela = janelas[decisao.indice];
+            // A mensagem vai ANTES do `focus()`: assim a aba já está trocando de tela enquanto vem
+            // para a frente, em vez de aparecer na tela velha e piscar para a nova.
+            if (decisao.acao === "focar-e-navegar") janela.postMessage({ tipo: MENSAGEM_NAVEGAR, link });
+            if (janela.focus) await janela.focus();
+        })(),
+    );
+});
+
 // Só para o teste (`sw.test.ts` carrega este arquivo e lê daqui). Em um worker de verdade isto é
 // uma propriedade a mais no escopo global, sem efeito nenhum — e é o preço de testar o arquivo
 // REAL em vez de uma cópia da lógica, que é justamente o tipo de teste que não pega defeito.
-self.__swMareAuto = { VERSAO, NOME_DO_CACHE, PREFIXO_DO_CACHE, CASCA, PRE_CACHE, MENSAGEM_ATUALIZAR, escolherEstrategia };
+self.__swMareAuto = {
+    VERSAO,
+    NOME_DO_CACHE,
+    PREFIXO_DO_CACHE,
+    CASCA,
+    PRE_CACHE,
+    MENSAGEM_ATUALIZAR,
+    MENSAGEM_NAVEGAR,
+    AVISO_GENERICO,
+    escolherEstrategia,
+    lerCarga,
+    decidirClique,
+};

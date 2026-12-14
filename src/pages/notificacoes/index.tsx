@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
 import { SeverityIcon, tempoRelativo } from "@/components/features/mensagens/notification-bell";
+import { PushOptIn } from "@/components/features/mensagens/push-opt-in";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonList } from "@/components/shared/skeleton-list";
@@ -96,6 +97,10 @@ export default function NotificacoesPage() {
                         : "Tudo lido. Toque em uma notificação para abrir onde a coisa aconteceu."}
                 </p>
             </header>
+
+            {/* Ligar o aviso no celular mora AQUI, e não em Configurações: aquela tela é só do Dono e
+                do Gerente, e quem mais precisa do apito é o mecânico e a recepção. */}
+            <PushOptIn />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="sm:w-72">

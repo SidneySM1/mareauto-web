@@ -76,6 +76,19 @@ function criarCaches() {
     };
 }
 
+interface CargaDePush {
+    titulo: string;
+    corpo: string;
+    link: string;
+    tag: string;
+    severidade: string;
+}
+
+interface Decisao {
+    acao: "focar" | "focar-e-navegar" | "abrir";
+    indice: number;
+}
+
 interface InternoDoSw {
     VERSAO: string;
     NOME_DO_CACHE: string;
@@ -83,28 +96,41 @@ interface InternoDoSw {
     CASCA: string;
     PRE_CACHE: string[];
     MENSAGEM_ATUALIZAR: string;
+    MENSAGEM_NAVEGAR: string;
+    AVISO_GENERICO: CargaDePush;
     escolherEstrategia: (p: { url: string; metodo?: string; modo?: string; destino?: string }, origem: string) => Estrategia;
+    lerCarga: (texto: string | null | undefined) => CargaDePush;
+    decidirClique: (janelas: { url: string }[], link: string, origem: string) => Decisao;
+}
+
+/** Janela de mentira: o `focus` e o `postMessage` que o `notificationclick` usa. */
+function janelaFalsa(url: string) {
+    return { url, focus: vi.fn().mockResolvedValue(undefined), postMessage: vi.fn() };
 }
 
 /** Avalia `public/sw.js` num escopo de mentira e devolve o que ele registrou. */
-function carregarSw(rede: (alvo: unknown) => Promise<unknown>) {
+function carregarSw(rede: (alvo: unknown) => Promise<unknown>, janelas: ReturnType<typeof janelaFalsa>[] = []) {
     const ouvintes = new Map<string, (evento: never) => void>();
     const caches = criarCaches();
     const skipWaiting = vi.fn();
     const claim = vi.fn().mockResolvedValue(undefined);
+    const matchAll = vi.fn().mockResolvedValue(janelas);
+    const openWindow = vi.fn().mockResolvedValue(undefined);
+    const showNotification = vi.fn().mockResolvedValue(undefined);
 
     const escopo = {
         location: { origin: ORIGEM },
         addEventListener: (tipo: string, ouvinte: (evento: never) => void) => void ouvintes.set(tipo, ouvinte),
         skipWaiting,
-        clients: { claim },
+        clients: { claim, matchAll, openWindow },
+        registration: { showNotification },
     } as Record<string, unknown>;
 
     const rodar = new Function("self", "caches", "fetch", codigoDoSw);
     rodar(escopo, caches, rede);
 
     const disparar = <T>(tipo: string, evento: T) => (ouvintes.get(tipo) as unknown as (e: T) => void)(evento);
-    return { caches, skipWaiting, claim, disparar, interno: escopo.__swMareAuto as InternoDoSw };
+    return { caches, skipWaiting, claim, matchAll, openWindow, showNotification, disparar, interno: escopo.__swMareAuto as InternoDoSw };
 }
 
 /** Um `FetchEvent` do tamanho do que o worker usa. */
@@ -357,5 +383,194 @@ describe("mensagem da UI", () => {
 
         carga.disparar("message", { data: { tipo: carga.interno.MENSAGEM_ATUALIZAR } });
         expect(carga.skipWaiting).toHaveBeenCalledTimes(1);
+    });
+});
+
+// ── Notificação no navegador (Web Push) ────────────────────────────────────────────────────────
+
+describe("lerCarga", () => {
+    const { interno } = carregarSw(async () => resposta("x"));
+
+    it("lê o que o PushWorker mandou", () => {
+        const carga = interno.lerCarga(
+            JSON.stringify({ titulo: "Veículo pronto", corpo: "Fiesta ABC-1D23", link: "/os/123", tag: "k", severidade: "Warning" }),
+        );
+
+        expect(carga).toEqual({ titulo: "Veículo pronto", corpo: "Fiesta ABC-1D23", link: "/os/123", tag: "k", severidade: "Warning" });
+    });
+
+    // Push sem carga ACONTECE (alguns serviços mandam um vazio para conferir a inscrição) e o
+    // navegador EXIGE um aviso visível para cada push: se não mostrarmos nada, o Chrome mostra
+    // "Este site foi atualizado em segundo plano" no nosso lugar, que é pior.
+    it("push vazio, texto que não é JSON e JSON sem título caem no aviso genérico", () => {
+        expect(interno.lerCarga(null)).toEqual(interno.AVISO_GENERICO);
+        expect(interno.lerCarga("")).toEqual(interno.AVISO_GENERICO);
+        expect(interno.lerCarga("isto não é json")).toEqual(interno.AVISO_GENERICO);
+        expect(interno.lerCarga("[1,2,3]")).toEqual(interno.AVISO_GENERICO);
+        expect(interno.lerCarga(JSON.stringify({ corpo: "sem título" }))).toEqual(interno.AVISO_GENERICO);
+        expect(interno.lerCarga(JSON.stringify({ titulo: "" }))).toEqual(interno.AVISO_GENERICO);
+    });
+
+    it("link absoluto é descartado: clique em aviso não leva para fora do app", () => {
+        const carga = interno.lerCarga(JSON.stringify({ titulo: "Oi", link: "https://outro-site.exemplo/isca" }));
+
+        expect(carga.link).toBe(interno.AVISO_GENERICO.link);
+    });
+
+    it("campo faltando não quebra: vira o padrão", () => {
+        const carga = interno.lerCarga(JSON.stringify({ titulo: "Oi" }));
+
+        expect(carga.corpo).toBe("");
+        expect(carga.link).toBe(interno.AVISO_GENERICO.link);
+        expect(carga.tag).toBe(interno.AVISO_GENERICO.tag);
+        expect(carga.severidade).toBe("Info");
+    });
+});
+
+describe("push", () => {
+    it("mostra o aviso com ícone, tag e o link nos dados", async () => {
+        const carga = carregarSw(async () => resposta("x"));
+        const evento = eventoEstendido();
+
+        carga.disparar("push", {
+            ...evento,
+            data: { text: () => JSON.stringify({ titulo: "Peça chegou", corpo: "Pastilha", link: "/os/9", tag: "t" }) },
+        });
+        await Promise.all(evento.esperas);
+
+        const [titulo, opcoes] = carga.showNotification.mock.calls[0];
+        expect(titulo).toBe("Peça chegou");
+        expect(opcoes.body).toBe("Pastilha");
+        expect(opcoes.tag).toBe("t");
+        expect(opcoes.renotify).toBe(true);
+        expect(opcoes.data).toEqual({ link: "/os/9" });
+        // O ícone está no PRE_CACHE: o aviso tem ícone mesmo chegando sem rede.
+        expect(carga.interno.PRE_CACHE).toContain(opcoes.icon);
+    });
+
+    it("aviso crítico fica na tela até alguém tocar", async () => {
+        const carga = carregarSw(async () => resposta("x"));
+        const evento = eventoEstendido();
+
+        carga.disparar("push", {
+            ...evento,
+            data: { text: () => JSON.stringify({ titulo: "Sessão do WhatsApp caiu", severidade: "Critical" }) },
+        });
+        await Promise.all(evento.esperas);
+
+        expect(carga.showNotification.mock.calls[0][1].requireInteraction).toBe(true);
+    });
+
+    it("push sem dado nenhum ainda mostra um aviso", async () => {
+        const carga = carregarSw(async () => resposta("x"));
+        const evento = eventoEstendido();
+
+        carga.disparar("push", { ...evento, data: null });
+        await Promise.all(evento.esperas);
+
+        expect(carga.showNotification).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("decidirClique", () => {
+    const { interno } = carregarSw(async () => resposta("x"));
+
+    it("sem aba aberta, abre uma", () => {
+        expect(interno.decidirClique([], "/os/123", ORIGEM)).toEqual({ acao: "abrir", indice: -1 });
+    });
+
+    it("aba JÁ NA TELA do aviso: só traz para a frente", () => {
+        const janelas = [{ url: `${ORIGEM}/patio` }, { url: `${ORIGEM}/os/123` }];
+
+        expect(interno.decidirClique(janelas, "/os/123", ORIGEM)).toEqual({ acao: "focar", indice: 1 });
+    });
+
+    it("aba do app em outra tela: traz para a frente E pede a navegação", () => {
+        // `matchAll` devolve a mais recentemente focada primeiro: é a aba em que a pessoa estava.
+        const janelas = [{ url: `${ORIGEM}/patio` }, { url: `${ORIGEM}/agenda` }];
+
+        expect(interno.decidirClique(janelas, "/os/123", ORIGEM)).toEqual({ acao: "focar-e-navegar", indice: 0 });
+    });
+
+    it("aba de outra origem não conta como aba do app", () => {
+        const janelas = [{ url: "https://mail.google.com/" }];
+
+        expect(interno.decidirClique(janelas, "/os/123", ORIGEM)).toEqual({ acao: "abrir", indice: -1 });
+    });
+
+    it("url que não dá para interpretar é ignorada em vez de derrubar o clique", () => {
+        const janelas = [{ url: "nao-e-url" }, { url: `${ORIGEM}/agenda` }];
+
+        expect(interno.decidirClique(janelas, "/os/123", ORIGEM)).toEqual({ acao: "focar-e-navegar", indice: 1 });
+    });
+
+    it("a query faz parte da tela: /mensagens?aba=fila não é /mensagens", () => {
+        const janelas = [{ url: `${ORIGEM}/mensagens` }];
+
+        expect(interno.decidirClique(janelas, "/mensagens?aba=fila", ORIGEM).acao).toBe("focar-e-navegar");
+    });
+});
+
+describe("notificationclick", () => {
+    const aviso = (link?: string) => ({ close: vi.fn(), data: link ? { link } : undefined });
+
+    it("foca a aba aberta e pede a navegação por dentro, em vez de recarregar", async () => {
+        const janela = janelaFalsa(`${ORIGEM}/patio`);
+        const carga = carregarSw(async () => resposta("x"), [janela]);
+        const evento = { ...eventoEstendido(), notification: aviso("/os/123") };
+
+        carga.disparar("notificationclick", evento);
+        await Promise.all(evento.esperas);
+
+        // `client.navigate()` recarregaria a página e jogaria fora o check-in em andamento — mesma
+        // razão de este worker não ter `skipWaiting()`.
+        expect(janela.postMessage).toHaveBeenCalledWith({ tipo: carga.interno.MENSAGEM_NAVEGAR, link: "/os/123" });
+        expect(janela.focus).toHaveBeenCalled();
+        expect(carga.openWindow).not.toHaveBeenCalled();
+        expect(evento.notification.close).toHaveBeenCalled();
+    });
+
+    it("sem aba aberta, abre uma no link do aviso", async () => {
+        const carga = carregarSw(async () => resposta("x"), []);
+        const evento = { ...eventoEstendido(), notification: aviso("/os/123") };
+
+        carga.disparar("notificationclick", evento);
+        await Promise.all(evento.esperas);
+
+        expect(carga.openWindow).toHaveBeenCalledWith("/os/123");
+    });
+
+    it("aba já na tela certa é só focada, sem mandar navegar de novo", async () => {
+        const janela = janelaFalsa(`${ORIGEM}/os/123`);
+        const carga = carregarSw(async () => resposta("x"), [janela]);
+        const evento = { ...eventoEstendido(), notification: aviso("/os/123") };
+
+        carga.disparar("notificationclick", evento);
+        await Promise.all(evento.esperas);
+
+        expect(janela.focus).toHaveBeenCalled();
+        expect(janela.postMessage).not.toHaveBeenCalled();
+    });
+
+    it("aviso sem link cai em /notificacoes em vez de não fazer nada", async () => {
+        const carga = carregarSw(async () => resposta("x"), []);
+        const evento = { ...eventoEstendido(), notification: aviso() };
+
+        carga.disparar("notificationclick", evento);
+        await Promise.all(evento.esperas);
+
+        expect(carga.openWindow).toHaveBeenCalledWith("/notificacoes");
+    });
+
+    it("procura inclusive a aba que este worker ainda não controla", async () => {
+        // A aba aberta ANTES de o worker assumir não aparece sem `includeUncontrolled` — e é
+        // justamente a que o pessoal da oficina deixa aberta o dia inteiro.
+        const carga = carregarSw(async () => resposta("x"), []);
+        const evento = { ...eventoEstendido(), notification: aviso("/os/1") };
+
+        carga.disparar("notificationclick", evento);
+        await Promise.all(evento.esperas);
+
+        expect(carga.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
     });
 });
