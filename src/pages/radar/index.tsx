@@ -23,7 +23,16 @@ import type { RadarPriority } from "@/lib/api/types";
 import { RADAR_PRIORITIES } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { radarPriorityLabel } from "@/lib/labels/base";
-import { RADAR_COMO_FUNCIONA, RADAR_SHORTCUTS, RADAR_SIGNAL_CODES, RADAR_SNOOZE_DAYS, RADAR_TEXTS, type RadarTone, radarSignalLabel, radarSnoozeLabel } from "@/lib/labels/radar";
+import {
+    RADAR_COMO_FUNCIONA,
+    RADAR_SHORTCUTS,
+    RADAR_SIGNAL_CODES,
+    RADAR_SNOOZE_DAYS,
+    RADAR_TEXTS,
+    type RadarTone,
+    radarSignalLabel,
+    radarSnoozeLabel,
+} from "@/lib/labels/radar";
 import { notify } from "@/lib/notify";
 import { cx } from "@/utils/cx";
 
@@ -320,14 +329,7 @@ export default function RadarPage() {
                 (`FULLSCREEN_ROUTE_PATTERNS`): o header e a barra inferior do app se escondem, e sem
                 este X não há como sair. No desktop a barra lateral do sistema está ao lado o tempo
                 todo — por isso o cabeçalho inteiro é `lg:hidden` e este botão não precisa repetir. */}
-            <Button
-                color="tertiary"
-                size="lg"
-                className="min-h-11 min-w-11"
-                iconLeading={XClose}
-                aria-label="Sair do Radar"
-                onClick={() => navigate("/")}
-            />
+            <Button color="tertiary" size="lg" className="min-h-11 min-w-11" iconLeading={XClose} aria-label="Sair do Radar" onClick={() => navigate("/")} />
 
             <div className="min-w-0 flex-1 text-center">
                 <p className="text-sm font-semibold text-primary">
@@ -381,12 +383,27 @@ export default function RadarPage() {
                 sabe, e dica que continua pedindo atenção depois de cumprida vira estorvo.
 
                 `pointer-events-none` porque isto fica POR CIMA da área de rolagem: sem isso o dedo
-                que começasse o gesto em cima da alça não arrastaria nada. */}
+                que começasse o gesto em cima da alça não arrastaria nada.
+
+                A DICA É ABSOLUTA E A ALÇA NÃO — e isto é conserto de defeito relatado, não estilo.
+                Relato do dono, 13/12/2026: "quando desce para a segunda opção, a barrinha central
+                pequena desce e fica no meio da tela, acho que por causa do 'deslize', que some".
+                Estava certo. A caixa era ancorada pelo RODAPÉ (`-bottom-6`) com os dois no fluxo:
+                com a dica dentro, a caixa era alta e o topo dela subia; no segundo cartão a dica
+                desmontava, a caixa encolhia, o rodapé continuava pregado e a ALÇA DESCIA a altura
+                inteira da dica. MEDIDO com Playwright em 390×844 e 390×640: 33 px, de y=47 para
+                y=80 — o mesmo salto nas duas, porque não depende da altura da tela.
+
+                Agora quem está no fluxo é só a alça, e `bottom-2` a prende 8 px acima da borda de
+                baixo do cabeçalho (y≈47, que é onde ela já ficava no primeiro cartão — a posição
+                que o dono vinha vendo). A dica pendura por `top-full`, fora do fluxo: pode
+                aparecer e sumir à vontade que não mexe em quem está em cima. `alca.spec.ts` mede
+                os dois cartões e exige o mesmo lugar. */}
             {cartoes.length > 1 && (
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-6 flex flex-col items-center gap-0.5 lg:hidden">
-                    <span className="h-1 w-10 rounded-full bg-radar opacity-70" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center lg:hidden">
+                    <span data-testid="radar-alca" className="h-1 w-10 rounded-full bg-radar opacity-70" />
                     {ativo === 0 && (
-                        <span className="flex flex-col items-center gap-0.5 text-quaternary">
+                        <span className="absolute top-full mt-1 flex flex-col items-center gap-0.5 text-quaternary">
                             <ChevronUp className={cx("size-3.5", !reduzirMovimento && "animate-bounce")} />
                             <span className="text-[10px] font-medium tracking-wide uppercase">deslize</span>
                         </span>

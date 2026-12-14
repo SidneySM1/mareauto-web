@@ -35,7 +35,7 @@
 // · Chromium não é WebKit. `dvh`, `snap-mandatory` e `scrollIntoView` têm implementação própria
 //   no Safari do iPhone, que é onde o dono olhou. Nada aqui prova o iOS.
 import { expect, test } from "@playwright/test";
-import { DATA_FIXA } from "./auxiliares/sessao";
+import { abrirRadar } from "./auxiliares/radar";
 
 /** Mínimo de alvo de toque do projeto (`docs/CONTEXTO.md` §5.3). */
 const ALVO_MINIMO = 44;
@@ -142,56 +142,7 @@ interface Colheita {
  * item do deck é `min-h-full` e ganha botões Anterior/Próxima por dentro. São dois layouts
  * diferentes, e os dois precisam de medida.
  */
-async function abrirRadar(
-    page: import("@playwright/test").Page,
-    tamanho: { width: number; height: number },
-    movimento: "reduce" | "no-preference",
-    fotos: "stub" | "reais" = "stub",
-) {
-    if (fotos === "stub") await stubDeImagens(page);
-    await page.emulateMedia({ reducedMotion: movimento });
-    await page.setViewportSize(tamanho);
-    await page.clock.setFixedTime(DATA_FIXA);
-    await page.goto("/radar", { waitUntil: "domcontentloaded" });
-    await expect(
-        page.locator("[data-testid=radar-deck]"),
-        "o deck não apareceu. Antes de caçar defeito de layout: a tela em branco também sai quando a API devolve 429 " +
-            "(limitador global de 300 req/min em `LimiteDeRequisicoes.cs`) — confira `docker logs mare-auto-api | grep 429`.",
-    ).toBeVisible({ timeout: 25_000 });
-    await page.locator("article").first().waitFor({ state: "attached", timeout: 20_000 });
-    await page.waitForLoadState("networkidle").catch(() => undefined);
-    await page.evaluate(() => document.fonts.ready);
-    // A foto do cartão é o que decide a altura; medir antes de ela carregar mede outro cartão.
-    await page.waitForTimeout(900);
-}
-
 const colher = (page: import("@playwright/test").Page) => page.evaluate(COLHER) as Promise<Colheita>;
-
-/** PNG de 2×1 px, cinza. Proporção 2:1 para cair no mesmo tratamento de uma foto de carro
- *  (`object-cover`) e não no de logo quadrado (`object-contain`, abaixo de 1,2:1). */
-const PNG_2x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAC0lEQVR4nGM4AQYAEG8EsXsvZQ8AAAAASUVORK5CYII=", "base64");
-
-/**
- * TROCA AS IMAGENS DO CARTÃO POR UM PNG DE 2×1 — e é por limite de requisição, não por estética.
- *
- * MEDIDO em 13/12/2026: a API tem limitador global de 300 requisições por minuto por usuário
- * (`LimiteDeRequisicoes.cs`, `RateLimit:ApiPerMinute`). Cada carga de `/radar` pede a foto e o
- * logo dos dez cartões da fila, ou seja ~30 requisições; este arquivo carrega a página 15 vezes.
- * Passado o teto, o 429 cai em `/api/auth/me` ou em `/api/radar/fila` e a tela nem monta — o
- * sintoma é "element(s) not found" esperando o deck, que parece defeito de layout e não é.
- *
- * Isto é SEGURO para medir geometria depois do conserto de 13/12: a altura da foto é 2/5 da
- * altura do cartão, que não depende mais do arquivo. E continua pegando a regressão: se o
- * `h-2/5` voltar a cair em `auto`, a foto desaba para o piso de `min-h-45` (180 px) e a conta
- * dos 2/5 falha de qualquer jeito. O teste do cartão em 390×640 roda com as FOTOS REAIS, de
- * propósito, para provar que o arquivo não manda mais na altura.
- */
-async function stubDeImagens(page: import("@playwright/test").Page) {
-    const responder = (rota: import("@playwright/test").Route) => rota.fulfill({ status: 200, contentType: "image/png", body: PNG_2x1 });
-    await page.route("**/api/vehicles/preview/imagem**", responder);
-    await page.route("**/api/vehicles/brands/**", responder);
-    await page.route("**/api/arquivos/**", responder);
-}
 
 /** Quanto o deck passa do espaço que tem. Zero é o único valor aceitável. */
 function transbordo(m: Colheita): number {
@@ -246,9 +197,7 @@ test.describe("radar · o cartão cabe na fatia que recebe", () => {
             expect(m.cartoes.length, "a fila veio vazia — sem cartão não há o que medir").toBeGreaterThan(0);
             const item = m.item!.altura;
 
-            const altosDemais = m.cartoes
-                .map((c, i) => ({ i, excesso: Math.round(c.altura - item) }))
-                .filter(({ excesso }) => excesso > FOLGA);
+            const altosDemais = m.cartoes.map((c, i) => ({ i, excesso: Math.round(c.altura - item) })).filter(({ excesso }) => excesso > FOLGA);
             expect(
                 altosDemais,
                 `cartões mais altos que a fatia de ${Math.round(item)} px que o deck lhes dá: ${altosDemais.map(({ i, excesso }) => `#${i} +${excesso}px`).join(", ")}. ` +
@@ -286,7 +235,11 @@ test.describe("radar · rolar não leva o cabeçalho embora", () => {
             umaVezSo();
             await abrirRadar(page, tamanho, "no-preference");
 
-            await page.locator("article").first().click({ position: { x: 8, y: 8 }, force: true }).catch(() => undefined);
+            await page
+                .locator("article")
+                .first()
+                .click({ position: { x: 8, y: 8 }, force: true })
+                .catch(() => undefined);
             await page.keyboard.press("Escape").catch(() => undefined);
             await page.waitForTimeout(400);
             await page.keyboard.press("ArrowDown");
@@ -304,7 +257,10 @@ test.describe("radar · rolar não leva o cabeçalho embora", () => {
 
             expect(m.raiz!.scrollTop, `a raiz rolou ${m.raiz!.scrollTop} px por programa — é assim que o cabeçalho sai de vista`).toBe(0);
             expect(m.cabecalho!.topo, `o cabeçalho do Radar está em ${Math.round(m.cabecalho!.topo)} px`).toBeGreaterThanOrEqual(-FOLGA);
-            expect(m.sair!.topo, `o X de "Sair do Radar" está em ${Math.round(m.sair!.topo)} px — no celular ele é a única saída da tela`).toBeGreaterThanOrEqual(0);
+            expect(
+                m.sair!.topo,
+                `o X de "Sair do Radar" está em ${Math.round(m.sair!.topo)} px — no celular ele é a única saída da tela`,
+            ).toBeGreaterThanOrEqual(0);
             expect(m.pagina, `a página rolou ${m.pagina} px; o Radar não deve rolar na vertical`).toBe(0);
         });
     }
@@ -359,10 +315,9 @@ test.describe("radar · prova por mutação", () => {
             `[radar] sem altura na caixa: alturas ${alturas.join(", ")} px numa fatia de ${Math.round(depois.item!.altura)} px; ` +
                 `${foraDepois} de ${alturas.length} cartões maiores que a fatia, com o rodapé de ações para fora dela. Com altura: todos iguais à fatia, 0 fora.`,
         );
-        expect(
-            foraDepois,
-            "sem altura na caixa do cartão o medidor NÃO acusou cartão fora da fatia — a régua do cartão não tem dente.",
-        ).toBeGreaterThanOrEqual(1);
+        expect(foraDepois, "sem altura na caixa do cartão o medidor NÃO acusou cartão fora da fatia — a régua do cartão não tem dente.").toBeGreaterThanOrEqual(
+            1,
+        );
     });
 
     test(`${RECEPCAO.width}×${RECEPCAO.height} · aqui h-dvh é inofensivo, e isso é correto`, async ({ page }) => {
@@ -409,7 +364,9 @@ test.describe("radar · movimento reduzido", () => {
             await abrirRadar(page, tamanho, "reduce");
             const m = await colher(page);
 
-            expect(m.deck!.base, `o deck termina ${Math.round(m.deck!.base - m.paginaVisivel)} px abaixo da dobra`).toBeLessThanOrEqual(m.paginaVisivel + FOLGA);
+            expect(m.deck!.base, `o deck termina ${Math.round(m.deck!.base - m.paginaVisivel)} px abaixo da dobra`).toBeLessThanOrEqual(
+                m.paginaVisivel + FOLGA,
+            );
             expect(m.pagina, "a página rolou; o Radar não deve rolar na vertical").toBe(0);
 
             // Sem encaixe o cartão pode ser mais alto que a tela — aqui isso é LEGÍTIMO, porque o
@@ -439,7 +396,7 @@ test.describe("radar · offline", () => {
         await page.waitForTimeout(2500);
 
         const m = await colher(page);
-        const empurrao = Math.round((m.raiz?.topo ?? 0));
+        const empurrao = Math.round(m.raiz?.topo ?? 0);
         test.info().annotations.push({ type: "medido", description: `a faixa de offline empurra o Radar ${empurrao} px para baixo` });
 
         if (empurrao <= FOLGA) {
