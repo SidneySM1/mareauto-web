@@ -19,8 +19,8 @@ import { RadarSidePanel } from "@/components/features/radar/radar-side-panel";
 import { ReelsDeck } from "@/components/features/radar/reels-deck";
 import type { CartaoDoRadar, DetalheDoRadar, FilaDoRadar } from "@/lib/api/radar";
 import { radarKeys } from "@/lib/api/radar";
-import { RADAR_COMO_FUNCIONA } from "@/lib/labels/radar";
 import { AuthProvider } from "@/lib/auth";
+import { RADAR_COMO_FUNCIONA } from "@/lib/labels/radar";
 import RadarPage from "@/pages/radar/index";
 
 function render(elemento: React.ReactElement, semear?: (client: QueryClient) => void) {
@@ -243,7 +243,7 @@ describe("RadarCard", () => {
         const semContato = { ...cartao, enviavel: false, motivoNaoEnviavel: "sem_contato" as const };
         const html = render(<RadarCard cartao={semContato} />);
 
-        expect(html).toContain("Registrar contato");
+        expect(html).toContain("Match (sem contato)");
         expect(html).toContain("Sem contato");
         // A acusação só aparece quando o cliente de fato recusou.
         expect(html).not.toContain("Não quer mensagens");
@@ -253,9 +253,8 @@ describe("RadarCard", () => {
         const semZap = { ...cartao, enviavel: false, motivoNaoEnviavel: "sem_whatsapp" as const };
         const html = render(<RadarCard cartao={semZap} />);
 
-        expect(html).toContain("Registrar contato");
+        expect(html).toContain("Match (sem contato)");
         expect(html).toContain("Sem WhatsApp");
-        expect(html).not.toContain(">Match<");
     });
 
     it("cliente que PEDIU para não receber tem tarja própria", () => {
@@ -267,10 +266,32 @@ describe("RadarCard", () => {
         expect(html).not.toContain("Sem WhatsApp");
     });
 
+    // O BOTÃO É SEMPRE O MATCH — pedido do dono em 13/12/2026.
+    //
+    // Antes o cartão sem envio trocava de cor (`bg-brand-solid`) além de nome, e isso fazia parecer
+    // uma segunda ação. Não é: o clique é o mesmo, abre a mesma OS em Contato com o mesmo rascunho
+    // de orçamento; só não enfileira mensagem. Este teste existe porque "voltar a diferenciar pela
+    // cor" é exatamente o tipo de coisa que volta sozinha num ajuste de estilo.
+    it("o cartão sem envio usa o MESMO degradê do Match, não a cor da marca", () => {
+        const semContato = { ...cartao, enviavel: false, motivoNaoEnviavel: "sem_contato" as const };
+        const html = render(<RadarCard cartao={semContato} />);
+
+        expect(html).toContain("bg-radar");
+        expect(html).not.toContain("bg-brand-solid");
+    });
+
+    it("o cartão que ENVIA continua dizendo só 'Match'", () => {
+        // O parêntese é o aviso; sem motivo para avisar, ele não aparece e o rótulo fica curto.
+        const html = render(<RadarCard cartao={{ ...cartao, enviavel: true, motivoNaoEnviavel: null }} />);
+
+        expect(html).toContain(">Match<");
+        expect(html).not.toContain("sem contato");
+    });
+
     it("sem motivo do servidor, nenhuma tarja é inventada", () => {
         const html = render(<RadarCard cartao={{ ...cartao, enviavel: false, motivoNaoEnviavel: null }} />);
 
-        expect(html).toContain("Registrar contato");
+        expect(html).toContain("Match (sem contato)");
         expect(html).not.toContain("Sem contato");
         expect(html).not.toContain("Não quer mensagens");
     });

@@ -105,7 +105,7 @@ export interface CartaoDoRadar {
     servicosSugeridos: ServicoDoRadar[];
     kmEstimado: number | null;
     kmEhEstimado: boolean;
-    /** Falso = cliente sem WhatsApp/consentimento: o Match vira "Registrar contato". */
+    /** Falso = cliente sem WhatsApp/consentimento: o Match vira "Match (sem contato)" e não envia. */
     enviavel: boolean;
     /**
      * QUAL dado falta (decidido no servidor, API §14): `"sem_contato"`, `"sem_whatsapp"` ou

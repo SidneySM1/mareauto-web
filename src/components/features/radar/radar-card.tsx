@@ -152,7 +152,20 @@ export function RadarCard({
         .join(" · ");
 
     const chips = cartao.sinais.slice(0, MAXIMO_DE_CHIPS);
-    const rotuloDoMatch = cartao.enviavel ? "Match" : "Registrar contato";
+    // O BOTÃO É SEMPRE O MATCH, com o aviso entre parênteses (pedido do dono, 13/12/2026).
+    //
+    // Antes ele trocava de nome E de cor ("Registrar contato", `bg-brand-solid`), o que fazia parecer
+    // outra ação — e não é: o clique é o mesmo `onMatch`, abre a mesma OS em Contato, com o mesmo
+    // rascunho de orçamento. A única diferença é que nenhuma mensagem é enfileirada, e isso é um
+    // detalhe do envio, não uma segunda função.
+    //
+    // O que se perde: a cor deixa de avisar à distância que aquele cartão não fala com o cliente.
+    // Quem avisa agora é o próprio rótulo e a tarja amarela do `SeloDeContato`, que diz QUAL dos três
+    // motivos é — cadastro sem telefone, telefone que não é WhatsApp, ou recusa de verdade. A cor
+    // nunca disse qual deles era.
+    //
+    // "(sem contato)" vale para os três: a OS abre sem que ninguém tenha falado com o cliente.
+    const rotuloDoMatch = cartao.enviavel ? "Match" : "Match (sem contato)";
 
     return (
         <article
@@ -359,7 +372,7 @@ export function RadarCard({
                     // torna mais fácil de errar, já que ela abre a prévia em vez de enviar.
                     //
                     // `grid-cols-3` e não `flex`: coluna de grade tem largura igual por construção,
-                    // então "Registrar contato" (17 caracteres) não empurra os vizinhos como
+                    // então "Match (sem contato)" (19 caracteres) não empurra os vizinhos como
                     // empurrava antes. Ele quebra em duas linhas dentro da própria coluna.
                     <div className="grid grid-cols-3 items-stretch gap-1">
                         <button
@@ -383,8 +396,7 @@ export function RadarCard({
                             disabled={enviando}
                             className={cx(
                                 COLUNA,
-                                "text-white disabled:cursor-not-allowed disabled:opacity-70",
-                                cartao.enviavel ? "bg-radar" : "bg-brand-solid",
+                                "bg-radar text-white disabled:cursor-not-allowed disabled:opacity-70",
                                 deck ? "min-h-14 glow-radar" : "min-h-11",
                             )}
                         >
@@ -400,11 +412,7 @@ export function RadarCard({
                         <Dropdown.Root>
                             <AriaButton
                                 aria-label="Mais ações desta sugestão"
-                                className={cx(
-                                    COLUNA,
-                                    "text-secondary hover:bg-primary_hover",
-                                    deck ? "min-h-14" : "min-h-11",
-                                )}
+                                className={cx(COLUNA, "text-secondary hover:bg-primary_hover", deck ? "min-h-14" : "min-h-11")}
                             >
                                 <DotsHorizontal className="size-6 shrink-0" />
                                 <span>Mais</span>
