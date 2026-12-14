@@ -1,6 +1,6 @@
 // borda do cartão em foco. O corpo fica em tokens semânticos, porque isto é lido no sol do pátio.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronUp, Eye, HelpCircle, MagicWand01, RefreshCw01, XClose } from "@untitledui/icons";
 import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/base/buttons/button";
@@ -30,6 +30,7 @@ import {
     RADAR_SNOOZE_DAYS,
     RADAR_TEXTS,
     type RadarTone,
+    precisaProximaPagina,
     radarSignalLabel,
     radarSnoozeLabel,
 } from "@/lib/labels/radar";
@@ -65,21 +66,66 @@ export default function RadarPage() {
     const [atalhosAbertos, setAtalhosAbertos] = useState(false);
     const [sucessoPorId, setSucessoPorId] = useState<Record<string, string>>({});
 
-    const fila = useQuery({
+    // A FILA INTEIRA, E NÃO SÓ OS 10 PRIMEIROS.
+    //
+    // Relato do dono, 13/12/2026: *"diz 10 de 37, mas já exibiu o 'gerar mais sugestões', por que
+    // mesmo?"*. Porque a tela nunca pedia a segunda página. O servidor pagina desde sempre
+    // (`RadarEndpoints.cs`: `LimitePadrao = 10`) e devolve `proximoCursor`; isto aqui era um
+    // `useQuery` comum, que recebia o cursor e o jogava fora. As outras 27 sugestões existiam no
+    // banco e ninguém nunca as via — e o rodapé ainda oferecia GERAR MAIS, que gasta cota do dia
+    // para criar sugestão nova enquanto as antigas esperavam.
+    const fila = useInfiniteQuery({
         queryKey: radarKeys.fila(tenant?.id, filtro),
-        queryFn: () => radarApi.fila(filtro),
+        queryFn: ({ pageParam }) => radarApi.fila({ ...filtro, cursor: pageParam }),
+        initialPageParam: null as string | null,
+
+        // O CURSOR NÃO PODE SE REPETIR, e isto não é zelo teórico.
+        //
+        // O cursor do servidor é o ID DO ÚLTIMO ITEM da página, e ele reprocura esse id na fila a
+        // cada pedido (`RadarEndpoints.cs:622`). Quando o id some — alguém deu match ou pulou
+        // aquele cartão entre uma página e outra — o `FindIndex` devolve -1, o início volta a zero
+        // e a resposta é A PÁGINA 1 DE NOVO, com o mesmo `proximoCursor`. Sem este guarda, o
+        // efeito de pré-carga abaixo pediria a mesma página para sempre.
+        getNextPageParam: (ultima, _todas, ultimoParam) => (ultima.proximoCursor && ultima.proximoCursor !== ultimoParam ? ultima.proximoCursor : undefined),
+
         enabled: !!tenant?.id,
         // A fila muda por lote (03:00) e por refil; 60 s evita recarregar a cada troca de aba.
         staleTime: 60_000,
     });
 
-    const cartoes = fila.data?.items ?? [];
+    // Emenda das páginas, SEM REPETIDO. Mesma causa do guarda acima: o cursor é um id que pode ter
+    // saído da fila, e numa revalidação o TanStack refaz cada página com o cursor que guardou. Se
+    // uma delas voltar ao começo, o deck mostraria o mesmo carro duas vezes — e no deck isso não é
+    // um item repetido numa lista, é a pessoa decidindo duas vezes sobre o mesmo cliente.
+    const cartoes = useMemo(() => {
+        const vistos = new Set<string>();
+        const emenda: CartaoDoRadar[] = [];
+        for (const pagina of fila.data?.pages ?? []) {
+            for (const cartao of pagina.items) {
+                if (vistos.has(cartao.id)) continue;
+                vistos.add(cartao.id);
+                emenda.push(cartao);
+            }
+        }
+        return emenda;
+    }, [fila.data]);
     const cartaoAtivo = cartoes[Math.min(ativo, Math.max(cartoes.length - 1, 0))] ?? null;
 
     // Mantém o índice dentro da lista quando ela encolhe (depois de pular ou dar match).
     useEffect(() => {
         if (ativo > cartoes.length - 1) setAtivo(Math.max(cartoes.length - 1, 0));
     }, [cartoes.length, ativo]);
+
+    // PUXA A PRÓXIMA PÁGINA ANTES DE O DEDO CHEGAR NELA.
+    //
+    // Três cartões de antecedência, e não "ao chegar no último": o deck é de encaixe obrigatório
+    // (`snap-mandatory`), então quem desliza vai parar no próximo cartão de qualquer jeito. Esperar
+    // o fim significaria parar no rodapé e ficar olhando um carregando — exatamente a emenda visível
+    // que o deck existe para não ter.
+    const { hasNextPage, isFetchingNextPage, fetchNextPage } = fila;
+    useEffect(() => {
+        if (precisaProximaPagina(ativo, cartoes.length, hasNextPage, isFetchingNextPage)) void fetchNextPage();
+    }, [ativo, cartoes.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
     // ── Exibições em lote ───────────────────────────────────────────────────
     const pendentes = useRef(new Map<string, number>());
@@ -307,7 +353,9 @@ export default function RadarPage() {
         );
     }
 
-    const dados = fila.data;
+    // Os contadores vêm da ÚLTIMA página buscada, não da primeira: toda resposta da fila traz os
+    // contadores do momento, e a primeira página pode ter minutos de idade quando a quarta chega.
+    const dados = fila.data.pages[fila.data.pages.length - 1];
     const temFiltro = !!prioridade || !!sinal || incluirPuladas;
 
     // CABEÇALHO: SÓ NO CELULAR (`lg:hidden`), desde 13/12/2026.
@@ -441,6 +489,20 @@ export default function RadarPage() {
             }
         />
     );
+    // O FIM DO DECK SÓ DIZ "ACABOU" QUANDO ACABOU.
+    //
+    // O `vazio` é o mesmo componente da fila vazia, e ele oferece "Gerar mais sugestões agora" —
+    // que gasta cota do dia. Oferecer isso com 27 sugestões ainda não buscadas era o defeito que o
+    // dono enxergou pelo contador. Com página pendente, o rodapé mostra que ainda vem coisa; só
+    // quando o cursor termina é que ele vira o convite de gerar.
+    //
+    // TEXTO SIMPLES, E NÃO `SkeletonCard` — isto foi MEDIDO em 13/12/2026, não é preferência.
+    // Com o `SkeletonCard` aqui dentro, a RAIZ DA PÁGINA rolava 60 px sozinha ao carregar: o
+    // cabeçalho ia para -60 e o X de "Sair do Radar", que no celular é a única saída da tela,
+    // saía de vista. É o defeito de `4111bf0` de novo — `overflow-hidden` não impede rolagem
+    // PROGRAMÁTICA, e algo no esqueleto (ele é `role="status"` com um `sr-only` absoluto) a
+    // dispara. Seis testes de `radar.spec.ts` acusaram. Medido com o texto no lugar: raiz em 0.
+    const rodapeDoDeck = fila.hasNextPage ? <p className="text-center text-sm text-tertiary">Carregando mais sugestões…</p> : vazio;
 
     const sheets = (
         <>
@@ -659,7 +721,7 @@ export default function RadarPage() {
                             ativo={ativo}
                             onAtivoChange={setAtivo}
                             onExibido={registrarExibicao}
-                            rodape={<div className="w-full max-w-100">{vazio}</div>}
+                            rodape={<div className="w-full max-w-100">{rodapeDoDeck}</div>}
                         >
                             {(cartao, indice) => (
                                 <div className={cx("flex h-full items-center justify-center lg:px-6 lg:py-4", reduzirMovimento && "h-auto")}>

@@ -198,8 +198,34 @@ export const RADAR_COMO_FUNCIONA: { titulo: string; texto: string }[] = [
     },
     {
         titulo: "Pular, adiar e não se aplica",
-        texto:
-            "Pular tira da fila de hoje. Adiar escolhe uma data. \"Não se aplica\" ensina o Radar a " +
-            "não sugerir aquilo de novo para este carro.",
+        texto: 'Pular tira da fila de hoje. Adiar escolhe uma data. "Não se aplica" ensina o Radar a ' + "não sugerir aquilo de novo para este carro.",
     },
 ];
+
+/**
+ * De quantos cartões antes do fim a próxima página é pedida. Três cobre o deslize rápido: o deck é
+ * de encaixe obrigatório, e quem passa um cartão já está indo para o seguinte.
+ */
+export const CARTOES_DE_ANTECEDENCIA = 3;
+
+/**
+ * SE ESTÁ NA HORA DE BUSCAR A PRÓXIMA PÁGINA DA FILA.
+ *
+ * Nasceu do relato do dono em 13/12/2026: *"diz 10 de 37, mas já exibiu o 'gerar mais sugestões',
+ * por que mesmo?"*. Porque a tela nunca pedia a segunda página — o servidor pagina de 10 em 10 e
+ * devolve `proximoCursor`, e o `useQuery` da tela recebia o cursor e o jogava fora.
+ *
+ * Está aqui, pura, e não dentro do `useEffect`, porque é a decisão que erra: pedir cedo demais
+ * gasta 4G do pátio à toa, pedir tarde demais para o deslize no rodapé esperando carregar, e pedir
+ * enquanto já está buscando dispara a mesma página várias vezes. Nada disso aparece num teste que
+ * olha HTML.
+ *
+ * @param ativo Índice do cartão em que a pessoa está (base 0).
+ * @param carregados Quantos cartões já estão no deck.
+ * @param temProxima Se o servidor ainda devolveu cursor.
+ * @param buscando Se já há uma busca de página em andamento.
+ */
+export function precisaProximaPagina(ativo: number, carregados: number, temProxima: boolean, buscando: boolean): boolean {
+    if (!temProxima || buscando) return false;
+    return ativo >= carregados - CARTOES_DE_ANTECEDENCIA;
+}

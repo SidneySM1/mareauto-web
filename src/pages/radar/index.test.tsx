@@ -10,6 +10,7 @@
 // MONTA e que o conteúdo que importa aparece no HTML. Qualquer `throw` em tempo de render (slot
 // faltando, `undefined.algo`, hook fora de provider) vira teste vermelho.
 import { StrictMode } from "react";
+import type { InfiniteData } from "@tanstack/react-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -157,7 +158,11 @@ function semearFila(cartoes: CartaoDoRadar[] = [cartao]): (client: QueryClient) 
         whatsappConectado: true,
         iaDisponivel: true,
     };
-    return (client) => client.setQueryData(radarKeys.fila(null, { prioridade: null, sinal: null, incluirPuladas: false, limite: 10 }), fila);
+    // Forma de `useInfiniteQuery`, e não a resposta crua: desde 13/12/2026 a fila é paginada (o
+    // deck buscava só os 10 primeiros de 37 e o rodapé já convidava a gerar mais). O cache guarda
+    // `{ pages, pageParams }` — semear a resposta solta faria a tela ler `pages` de `undefined`.
+    const paginas: InfiniteData<FilaDoRadar> = { pages: [fila], pageParams: [null] };
+    return (client) => client.setQueryData(radarKeys.fila(null, { prioridade: null, sinal: null, incluirPuladas: false, limite: 10 }), paginas);
 }
 
 describe("tela do Radar", () => {
