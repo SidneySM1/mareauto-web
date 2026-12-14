@@ -16,6 +16,10 @@ const render = (node: React.ReactNode) => renderToStaticMarkup(node);
 function foto(id: string, angulo: string, rotulo: string): FotoDoCarro {
     return {
         id,
+        // Foto de entrada: é esta que pode virar o retrato do carro. Vídeo nunca vira — a regra
+        // está em `FotoDoVeiculo.Melhor`, no servidor.
+        tipo: "Photo",
+        etapa: "CheckIn",
         url: `/api/arquivos/tenants/x/os/${id}.jpg`,
         angulo,
         anguloRotulo: rotulo,

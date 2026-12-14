@@ -34,14 +34,14 @@ import { type OsDetalhe, osApi, osKeys } from "@/lib/api/os";
 import type { ServiceOrderStatus } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { SERVICE_ORDER_ORIGIN_LABELS } from "@/lib/labels/base";
-import { ACAO_PRIMARIA, cancelReasonLabel, dataHora, moneyLabel, prazoRelativo } from "@/lib/labels/os";
+import { ACAO_PRIMARIA, abaPedida, cancelReasonLabel, dataHora, moneyLabel, prazoRelativo } from "@/lib/labels/os";
 import { useOsTabs } from "@/lib/os-extensions";
 import { cx } from "@/utils/cx";
 
 /** Abas do próprio módulo `os`; as de fora entram por `useOsTabs()` e são mescladas pela ordem. */
 const ABAS_PROPRIAS = [
     { key: "resumo", label: "Resumo", order: 10 },
-    { key: "fotos", label: "Fotos", order: 40 },
+    { key: "midia", label: "Mídia", order: 40 },
     { key: "historico", label: "Histórico", order: 50 },
     { key: "mensagens", label: "Mensagens", order: 60 },
 ] as const;
@@ -75,7 +75,10 @@ export default function OsDetalhePage() {
         return [...minhas, ...externas].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
     }, [abasRegistradas]);
 
-    const abaAtual = params.get("aba") && abas.some((a) => a.key === params.get("aba")) ? params.get("aba")! : "resumo";
+    const abaAtual = abaPedida(
+        params.get("aba"),
+        abas.map((a) => a.key),
+    );
 
     function trocarAba(key: string) {
         const proximo = new URLSearchParams(params);
@@ -386,7 +389,7 @@ function ConteudoDaAba({
     podeEditarFotos: boolean;
 }) {
     if (abaAtual === "resumo") return <AbaResumo detalhe={detalhe} />;
-    if (abaAtual === "fotos") return <AbaFotos detalhe={detalhe} podeEditar={podeEditarFotos} />;
+    if (abaAtual === "midia") return <AbaFotos detalhe={detalhe} podeEditar={podeEditarFotos} />;
     if (abaAtual === "historico") return <AbaHistorico osId={detalhe.os.id} />;
     if (abaAtual === "mensagens") return <AbaMensagens detalhe={detalhe} />;
     // Aba de outro módulo: o conteúdo é o `element` registrado; o id vem da rota, não de props.

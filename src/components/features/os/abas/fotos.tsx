@@ -22,6 +22,9 @@ function paraGrade(anexo: AnexoOs): PhotoGridItem {
         legenda: anexo.legenda,
         visivelCliente: anexo.visivelCliente,
         uploadStatus: anexo.situacaoUpload,
+        // A natureza vem do SERVIDOR (`tipo`), não de adivinhar pela extensão do nome: é ele quem
+        // classificou o arquivo ao receber, e é ele quem vai convertê-lo.
+        video: anexo.tipo === "Video",
     };
 }
 

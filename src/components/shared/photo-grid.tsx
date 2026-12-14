@@ -3,9 +3,9 @@
 // um bloco "Mais fotos" (TELAS §3.5). Cada miniatura mostra o estado do upload: a OS é criada antes de
 // as fotos terminarem de subir, então `Pending` é normal e `Failed` oferece "Tentar de novo".
 import { type ReactNode, useMemo, useState } from "react";
-import { AlertTriangle, Eye, EyeOff, Plus, RefreshCw02, Trash01 } from "@untitledui/icons";
+import { AlertTriangle, Eye, EyeOff, Play, Plus, RefreshCw02, Trash01 } from "@untitledui/icons";
 import { CameraCapture } from "@/components/shared/camera-capture";
-import { PhotoLightbox, type LightboxPhoto } from "@/components/shared/photo-lightbox";
+import { type LightboxPhoto, PhotoLightbox } from "@/components/shared/photo-lightbox";
 import type { AttachmentStage, PhotoSlot, UploadStatus } from "@/lib/api/types";
 import { ATTACHMENT_STAGE_LABELS, PHOTO_SLOT_LABELS } from "@/lib/labels/os";
 import { cx } from "@/utils/cx";
@@ -22,6 +22,12 @@ export interface PhotoGridItem {
     uploadStatus?: UploadStatus;
     /** 0–100 enquanto sobe (opcional; sem isso mostra só "enviando"). */
     progresso?: number;
+    /**
+     * Vídeo em vez de foto. A aba "Fotos" da OS virou "Mídia" em 13/12/2026 e passou a aceitar os
+     * dois; sem este campo a miniatura renderizaria um `<img>` apontando para um mp4 — que no
+     * navegador é um quadrado quebrado, sem erro nenhum no console.
+     */
+    video?: boolean;
 }
 
 export interface PhotoGridProps {
@@ -71,16 +77,14 @@ export function PhotoGrid({
         return { porSlot: mapa, extras: sobra };
     }, [attachments, slots]);
 
-    const ordenadas = useMemo(
-        () => [...slots.map((s) => porSlot.get(s)).filter((x): x is PhotoGridItem => !!x), ...extras],
-        [slots, porSlot, extras],
-    );
+    const ordenadas = useMemo(() => [...slots.map((s) => porSlot.get(s)).filter((x): x is PhotoGridItem => !!x), ...extras], [slots, porSlot, extras]);
 
     const lightbox: LightboxPhoto[] = ordenadas.map((item) => ({
         id: item.id,
         url: item.url ?? item.thumbnailUrl ?? null,
         legenda: item.legenda ?? null,
         contexto: [item.stage ? ATTACHMENT_STAGE_LABELS[item.stage] : null, item.slot ? PHOTO_SLOT_LABELS[item.slot] : null].filter(Boolean).join(" · "),
+        video: item.video,
     }));
 
     const abrir = (item: PhotoGridItem) => setAberta(ordenadas.findIndex((o) => o.id === item.id));
@@ -130,12 +134,18 @@ export function PhotoGrid({
                 ))}
 
                 {!readOnly && (
-                    <Celula rotulo="Mais fotos">
+                    <Celula rotulo="Mais mídia">
+                        {/* O BOTÃO SOLTO ACEITA VÍDEO; OS DOS ÂNGULOS, NÃO.
+                            Os quadros de ângulo são "frente esquerda", "traseira"… — posições de
+                            uma FOTO do estado do carro, que é o que o termo de entrada registra.
+                            Vídeo não tem ângulo e entra aqui, no "Mais mídia", junto das fotos
+                            extras. Ver `aceitaVideo` em `camera-capture.tsx`. */}
                         <CameraCapture
                             iconOnly
+                            aceitaVideo
                             onCapture={(files) => onUpload?.(files, null)}
                             className="h-full min-h-20 rounded-lg"
-                            label="Mais fotos"
+                            label="Mais mídia"
                         />
                     </Celula>
                 )}
@@ -213,18 +223,49 @@ function Miniatura({
         <div className="group size-full">
             <button type="button" onClick={onOpen} className="size-full outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
                 {src ? (
-                    <img src={src} alt={item.legenda ?? "Foto do veículo"} loading="lazy" className={cx("size-full object-cover", pendente && "opacity-60")} />
+                    item.video ? (
+                        // VÍDEO MOSTRA UM QUADRO, NÃO UMA CAPA GERADA.
+                        //
+                        // `preload="metadata"` com `#t=0.1` no endereço faz o navegador baixar só o
+                        // cabeçalho e desenhar o quadro de 0,1 s — por isso não é 0, que em muitos
+                        // arquivos é preto. Sai de graça: nenhuma capa precisa ser gerada no
+                        // servidor, nem guardada, nem servida.
+                        //
+                        // `muted` e `playsInline` existem porque o iOS, sem eles, abre o player em
+                        // tela cheia ao tocar — por cima da grade, sem o usuário ter pedido.
+                        // `pointer-events-none` deixa o toque chegar ao botão que abre o
+                        // visualizador: quem toca na miniatura quer ampliar, não dar play aqui.
+                        <span className="relative flex size-full">
+                            <video
+                                src={`${src}#t=0.1`}
+                                preload="metadata"
+                                muted
+                                playsInline
+                                aria-label={item.legenda ?? "Vídeo do veículo"}
+                                className={cx("pointer-events-none size-full object-cover", pendente && "opacity-60")}
+                            />
+                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                <span className="flex size-8 items-center justify-center rounded-full bg-black/55 ring-1 ring-white/30 ring-inset">
+                                    <Play className="size-4 text-white" />
+                                </span>
+                            </span>
+                        </span>
+                    ) : (
+                        <img
+                            src={src}
+                            alt={item.legenda ?? "Foto do veículo"}
+                            loading="lazy"
+                            className={cx("size-full object-cover", pendente && "opacity-60")}
+                        />
+                    )
                 ) : (
-                    <span className="flex size-full items-center justify-center text-xs text-quaternary">Enviando…</span>
+                    <span className="flex size-full items-center justify-center text-xs text-quaternary">{item.video ? "Enviando vídeo…" : "Enviando…"}</span>
                 )}
             </button>
 
             {pendente && (
                 <span className="absolute inset-x-1 bottom-1 h-1.5 overflow-hidden rounded-full bg-fg-white/40">
-                    <span
-                        className="block h-full rounded-full bg-brand-solid motion-safe:transition-[width]"
-                        style={{ width: `${item.progresso ?? 35}%` }}
-                    />
+                    <span className="block h-full rounded-full bg-brand-solid motion-safe:transition-[width]" style={{ width: `${item.progresso ?? 35}%` }} />
                 </span>
             )}
 

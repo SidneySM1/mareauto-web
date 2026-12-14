@@ -379,3 +379,28 @@ export function prazoRelativo(iso: string | null | undefined, agora = new Date()
 export const osStatusLabel = (status: ServiceOrderStatus) => SERVICE_ORDER_STATUS_LABELS[status] ?? status;
 
 export const osStatusPublicoLabel = (status: ServiceOrderStatus) => STATUS_PUBLICO_LABELS[status] ?? SERVICE_ORDER_STATUS_LABELS[status] ?? status;
+
+/**
+ * APELIDOS DE ABA DA OS: endereço antigo que precisa continuar chegando no lugar certo.
+ *
+ * A aba de anexos se chamava `fotos` até 13/12/2026, quando virou `midia` por passar a aceitar
+ * vídeo. Esse endereço saiu daqui em link de WhatsApp, aba salva e histórico de quem usa o sistema
+ * todo dia — e aba desconhecida cai no Resumo em silêncio, o que faria a pessoa concluir que as
+ * fotos sumiram.
+ */
+export const APELIDOS_DE_ABA: Record<string, string> = { fotos: "midia" };
+
+/**
+ * Qual aba a URL está pedindo, resolvendo apelido e descartando o que não existe.
+ *
+ * Função pura, separada da tela: é a regra que erra, e o erro — cair no Resumo sem dizer nada —
+ * não levanta exceção nem aparece em teste de HTML.
+ *
+ * @param pedida valor cru de `?aba=`, ou `null`.
+ * @param disponiveis chaves das abas que a OS mostra agora (módulos podem registrar as suas).
+ */
+export function abaPedida(pedida: string | null | undefined, disponiveis: readonly string[]): string {
+    if (!pedida) return "resumo";
+    const alvo = APELIDOS_DE_ABA[pedida] ?? pedida;
+    return disponiveis.includes(alvo) ? alvo : "resumo";
+}

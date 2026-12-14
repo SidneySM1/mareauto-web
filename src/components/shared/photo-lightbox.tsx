@@ -14,6 +14,8 @@ export interface LightboxPhoto {
     legenda?: string | null;
     /** Texto discreto acima da imagem (etapa, slot, data). */
     contexto?: string | null;
+    /** Vídeo em vez de foto: abre um player em vez de uma imagem, e sem girar. */
+    video?: boolean;
 }
 
 export interface PhotoLightboxProps {
@@ -84,22 +86,42 @@ export function PhotoLightbox({ photos, index, onIndexChange, onDelete, onCaptio
 
                     <div className="relative flex min-h-0 flex-1 items-center justify-center">
                         {photos.length > 1 && (
-                            <BotaoNavegar
-                                lado="esq"
-                                isDisabled={(index ?? 0) === 0}
-                                onClick={() => onIndexChange(Math.max(0, (index ?? 0) - 1))}
-                            />
+                            <BotaoNavegar lado="esq" isDisabled={(index ?? 0) === 0} onClick={() => onIndexChange(Math.max(0, (index ?? 0) - 1))} />
                         )}
                         {foto?.url ? (
-                            <img
-                                src={foto.url}
-                                alt={foto.legenda ?? "Foto do veículo"}
-                                // `motion-safe` respeita prefers-reduced-motion (TELAS §0).
-                                className="max-h-full max-w-full object-contain motion-safe:transition-transform"
-                                style={{ transform: `rotate(${giro}deg)` }}
-                            />
+                            foto.video ? (
+                                // `controls` e nada mais: o player do navegador já tem play, tempo,
+                                // volume e tela cheia, e todos funcionam com teclado e leitor de
+                                // tela. Um player próprio seria refazer isso pior.
+                                //
+                                // Sem `autoPlay`: o vídeo da oficina tem SOM, e som que começa
+                                // sozinho é o tipo de coisa que faz alguém fechar a tela depressa
+                                // na recepção cheia. `playsInline` impede o iOS de sequestrar a
+                                // tela cheia por conta própria.
+                                //
+                                // O giro não se aplica: a rotação do visualizador existe para foto
+                                // deitada, e vídeo já carrega a própria orientação no arquivo.
+                                /* eslint-disable-next-line jsx-a11y/media-has-caption */
+                                <video
+                                    key={foto.id}
+                                    src={foto.url}
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    aria-label={foto.legenda ?? "Vídeo do veículo"}
+                                    className="max-h-full max-w-full object-contain"
+                                />
+                            ) : (
+                                <img
+                                    src={foto.url}
+                                    alt={foto.legenda ?? "Foto do veículo"}
+                                    // `motion-safe` respeita prefers-reduced-motion (TELAS §0).
+                                    className="max-h-full max-w-full object-contain motion-safe:transition-transform"
+                                    style={{ transform: `rotate(${giro}deg)` }}
+                                />
+                            )
                         ) : (
-                            <p className="text-sm text-fg-white/80">Esta foto ainda está subindo.</p>
+                            <p className="text-sm text-fg-white/80">{foto?.video ? "Este vídeo ainda está subindo." : "Esta foto ainda está subindo."}</p>
                         )}
                         {photos.length > 1 && (
                             <BotaoNavegar

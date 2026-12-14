@@ -140,6 +140,8 @@ const legendaDe = (html: string) => /<figcaption[^>]*>([^<]*)</.exec(html)?.[1] 
 
 describe("/veiculos/:id · retrato do carro", () => {
     const foto = {
+        tipo: "Photo" as const,
+        etapa: "CheckIn",
         id: "f-1",
         url: "/api/arquivos/tenants/x/os/frente.jpg",
         angulo: "FrontLeft",

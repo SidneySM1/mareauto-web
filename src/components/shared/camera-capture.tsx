@@ -4,6 +4,7 @@
 // Alvo ≥ 56 px: é o botão que o mecânico aperta com a mão suja.
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Camera01, Image03 } from "@untitledui/icons";
+import { notify } from "@/lib/notify";
 import { cx } from "@/utils/cx";
 
 export interface CameraCaptureProps {
@@ -23,7 +24,42 @@ export interface CameraCaptureProps {
     /** Desliga a compressão (documentos, PDFs). */
     raw?: boolean;
     accept?: string;
+    /**
+     * Também aceita VÍDEO (aba Mídia da OS, desde 13/12/2026). Muda duas coisas:
+     *
+     * 1. o `accept` passa a listar os tipos de vídeo, inclusive `video/quicktime` — sem ele o
+     *    iPhone não mostra os próprios vídeos no seletor, porque é em `.mov` que ele grava;
+     * 2. DESLIGA o `capture`. Com `capture` o celular abre a câmera direto, em modo FOTO, e em
+     *    vários aparelhos não há como trocar para vídeo dali — a pessoa ficaria presa num
+     *    botão que promete vídeo e só tira foto. Sem ele o sistema oferece a escolha de sempre:
+     *    galeria ou gravar na hora.
+     */
+    aceitaVideo?: boolean;
     className?: string;
+}
+
+/**
+ * O que o seletor pede quando aceita vídeo.
+ *
+ * `video/*` sozinho seria o natural, e não serve: em parte dos Android ele deixa de fora arquivos
+ * que o próprio aparelho gravou, por causa do tipo que o sistema atribui. Listar os concretos ao
+ * lado resolve, e é a MESMA lista que o servidor aceita (`AttachmentService.TiposAceitos`).
+ */
+export const ACEITA_MIDIA = "image/*,video/*,video/mp4,video/quicktime,video/webm,video/3gpp";
+
+/**
+ * Teto de vídeo conferido ANTES de subir, em MB.
+ *
+ * Espelha o padrão de `Storage:MaxVideoUploadMb` no servidor, que continua sendo a autoridade: ele
+ * recusa de novo, e com a mesma mensagem. A cópia existe para a recusa chegar NA HORA — descobrir
+ * que o arquivo é grande demais depois de empurrar 300 MB pelo 4G do pátio é o tipo de espera que
+ * faz a pessoa desistir do recurso.
+ */
+export const MAX_VIDEO_MB = 150;
+
+/** O vídeo passa do teto? Pura para o teste poder afirmá-la sem navegador. */
+export function videoGrandeDemais(file: { type: string; size: number }, maxMb = MAX_VIDEO_MB): boolean {
+    return file.type.startsWith("video/") && file.size > maxMb * 1024 * 1024;
 }
 
 /**
@@ -67,9 +103,13 @@ export function CameraCapture({
     maxSize = 1600,
     quality = 0.72,
     raw,
-    accept = "image/*",
+    accept,
+    aceitaVideo,
     className,
 }: CameraCaptureProps) {
+    const aceito = accept ?? (aceitaVideo ? ACEITA_MIDIA : "image/*");
+    // Ver `aceitaVideo`: com `capture` o celular abre a câmera em modo foto e prende a pessoa lá.
+    const capturaEfetiva = aceitaVideo ? false : capture;
     const inputId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
     const [processando, setProcessando] = useState(false);
@@ -79,7 +119,22 @@ export function CameraCapture({
         const arquivos = Array.from(lista);
         setProcessando(true);
         try {
-            const prontos = raw ? arquivos : await Promise.all(arquivos.map((f) => compressImage(f, maxSize, quality)));
+            // O VÍDEO GRANDE É BARRADO AQUI, ANTES DE SUBIR. O servidor recusaria igual, mas só
+            // depois de receber o arquivo inteiro — no 4G do pátio isso é minutos de espera para
+            // ouvir "não". `compressImage` já devolve vídeo intacto (ela sai fora de tudo que não
+            // é `image/`), então quem encolhe é o `VideoWorker`, depois, no servidor.
+            const grandes = arquivos.filter((f) => videoGrandeDemais(f));
+            if (grandes.length > 0) {
+                notify.warning(
+                    grandes.length === 1 ? "Vídeo grande demais" : `${grandes.length} vídeos grandes demais`,
+                    `O limite é ${MAX_VIDEO_MB} MB por vídeo. Grave um trecho mais curto e tente de novo.`,
+                );
+            }
+
+            const aceitos = arquivos.filter((f) => !videoGrandeDemais(f));
+            if (aceitos.length === 0) return;
+
+            const prontos = raw ? aceitos : await Promise.all(aceitos.map((f) => compressImage(f, maxSize, quality)));
             onCapture(prontos);
         } finally {
             setProcessando(false);
@@ -94,9 +149,9 @@ export function CameraCapture({
                 ref={inputRef}
                 id={inputId}
                 type="file"
-                accept={accept}
+                accept={aceito}
                 multiple={multiple}
-                {...(capture ? { capture } : {})}
+                {...(capturaEfetiva ? { capture: capturaEfetiva } : {})}
                 className="sr-only"
                 disabled={isDisabled || processando}
                 onChange={(e) => void escolher(e.target.files)}
@@ -105,13 +160,13 @@ export function CameraCapture({
                 htmlFor={inputId}
                 className={cx(
                     "flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-brand text-sm font-semibold text-brand-secondary",
-                    "min-h-14 px-4 transition hover:bg-brand-primary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring",
+                    "min-h-14 px-4 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-brand-primary",
                     iconOnly && "min-h-14 w-full px-0",
                     (isDisabled || processando) && "pointer-events-none opacity-50",
                     className,
                 )}
             >
-                {capture === "environment" ? <Camera01 className="size-5 shrink-0" /> : <Image03 className="size-5 shrink-0" />}
+                {capturaEfetiva === "environment" ? <Camera01 className="size-5 shrink-0" /> : <Image03 className="size-5 shrink-0" />}
                 {!iconOnly && <span>{processando ? "Preparando…" : label}</span>}
             </label>
         </>

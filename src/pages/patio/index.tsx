@@ -218,7 +218,7 @@ export default function PatioPage() {
                             onAcao={(qual) => executar(card, qual)}
                             onPedirPeca={() => setPedindoPeca(card)}
                             onChecklist={() => navigate(`/os/${card.os.id}?aba=execucao#checklists`)}
-                            onFotos={() => navigate(`/os/${card.os.id}?aba=fotos`)}
+                            onFotos={() => navigate(`/os/${card.os.id}?aba=midia`)}
                             onAbrirOs={() => navigate(`/os/${card.os.id}`)}
                             onAtribuir={podeAtribuir ? () => setAtribuindo(card) : undefined}
                         />

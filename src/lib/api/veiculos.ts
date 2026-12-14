@@ -30,6 +30,10 @@ export interface OsAbertaResumo {
  * Uma foto de entrada DESTE carro (VEI-09) — não a do modelo. A URL é do próprio backend e vai sem
  * token: quem abre a lista ou a ficha está logado.
  */
+/**
+ * Uma mídia do carro: foto de ENTRADA ou vídeo de QUALQUER etapa (desde 13/12/2026). O nome
+ * continua `FotoDoCarro` porque é o nome do contrato do servidor; o que diz a natureza é `tipo`.
+ */
 export interface FotoDoCarro {
     id: string;
     url: string;
@@ -37,6 +41,10 @@ export interface FotoDoCarro {
     anguloRotulo: string | null;
     osNumero: number | null;
     tiradaEm: string;
+    /** `"Photo"` ou `"Video"`. É por aqui que a faixa escolhe entre `img` e `video`. */
+    tipo: "Photo" | "Video";
+    /** Etapa da OS em que nasceu (`CheckIn`, `Execution`, `Delivery`…), para a legenda. */
+    etapa: string | null;
 }
 
 export interface VeiculoDaLista {

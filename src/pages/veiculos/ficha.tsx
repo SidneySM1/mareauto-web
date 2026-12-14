@@ -3,7 +3,7 @@
 // provisório escondido — quando `manutencao` entregar `PlanTable`, troca-se o conteúdo do slot.
 import { type ReactNode, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen01, Image01, RefreshCw01, Speedometer02, Target04 } from "@untitledui/icons";
+import { ArrowLeft, BookOpen01, Image01, Play, RefreshCw01, Speedometer02, Target04 } from "@untitledui/icons";
 import { Link, useParams } from "react-router";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
@@ -13,6 +13,7 @@ import { ManuaisSheet } from "@/components/features/tecnico/manuais-sheet";
 import { RegistrarKmSheet } from "@/components/features/veiculos/registrar-km-sheet";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
+import { PhotoLightbox } from "@/components/shared/photo-lightbox";
 import { PlateBadge } from "@/components/shared/plate-badge";
 import { SkeletonCard } from "@/components/shared/skeleton-card";
 import { VehiclePreview } from "@/components/shared/vehicle-preview";
@@ -444,6 +445,8 @@ function RetratoDoCarro({
     onTrocar: (arquivo: File) => void;
 }) {
     const [escolhida, setEscolhida] = useState<FotoDoCarro | null>(null);
+    /** Vídeo aberto no player. Foto não passa por aqui: ela vira o retrato grande acima. */
+    const [vendo, setVendo] = useState<FotoDoCarro | null>(null);
     const emFoco = escolhida?.url ?? fotoUrl ?? veiculo.imagemUrl;
     const daEntrada = escolhida ?? fotos.find((f) => f.url === fotoUrl) ?? null;
 
@@ -472,35 +475,80 @@ function RetratoDoCarro({
                 caption={legenda}
             />
 
+            {/* A FAIXA MOSTRA FOTO E VÍDEO desde 13/12/2026, a pedido do dono ("os vídeos também
+                ficam à mostra nos dados do carro"). A regra de etapa é diferente entre os dois, e é
+                de propósito: foto é só da ENTRADA — é o registro de como o carro chegou — e vídeo é
+                de QUALQUER etapa, porque vídeo quase nunca é da entrada; é da execução, o barulho,
+                o vazamento, a peça gasta. Quem decide isso é o servidor
+                (`FotoDoVeiculo.MidiaDaFichaAsync`); aqui só se desenha o que veio.
+
+                O CLIQUE FAZ COISAS DIFERENTES, e também de propósito: foto vira o retrato grande
+                acima; vídeo ABRE O PLAYER. Vídeo não pode virar o retrato — a miniatura do carro na
+                lista de veículos ficaria um quadro preto — então a única coisa sensata que o toque
+                num vídeo pode fazer é tocá-lo. */}
             {fotos.length > 0 && (
                 <ul className="flex gap-1.5 overflow-x-auto pb-1">
                     {fotos.map((foto) => {
-                        const ativa = foto.url === emFoco;
+                        const ehVideo = foto.tipo === "Video";
+                        const ativa = !ehVideo && foto.url === emFoco;
                         return (
                             <li key={foto.id}>
                                 <button
                                     type="button"
-                                    onClick={() => setEscolhida(ativa ? null : foto)}
-                                    aria-pressed={ativa}
+                                    onClick={() => (ehVideo ? setVendo(foto) : setEscolhida(ativa ? null : foto))}
+                                    aria-pressed={ehVideo ? undefined : ativa}
                                     title={legendaDaFoto(foto)}
                                     className={cx(
-                                        "block size-14 shrink-0 overflow-hidden rounded-lg ring-1 ring-secondary outline-focus-ring ring-inset focus-visible:outline-2",
+                                        "relative block size-14 shrink-0 overflow-hidden rounded-lg ring-1 ring-secondary outline-focus-ring ring-inset focus-visible:outline-2",
                                         ativa && "ring-2 ring-brand",
                                     )}
                                 >
-                                    <img
-                                        src={foto.url}
-                                        alt={foto.anguloRotulo ?? "Foto do veículo"}
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="size-full object-cover"
-                                    />
+                                    {ehVideo ? (
+                                        <>
+                                            {/* `#t=0.1` pede o quadro de 0,1 s: em muito vídeo o
+                                                quadro zero é preto. `preload="metadata"` baixa só o
+                                                cabeçalho, então a faixa não puxa megabytes para
+                                                desenhar miniatura. */}
+                                            <video
+                                                src={`${foto.url}#t=0.1`}
+                                                preload="metadata"
+                                                muted
+                                                playsInline
+                                                aria-label={foto.anguloRotulo ?? "Vídeo do veículo"}
+                                                className="pointer-events-none size-full object-cover"
+                                            />
+                                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                                                <span className="flex size-6 items-center justify-center rounded-full bg-black/55 ring-1 ring-white/30 ring-inset">
+                                                    <Play className="size-3 text-white" />
+                                                </span>
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <img
+                                            src={foto.url}
+                                            alt={foto.anguloRotulo ?? "Foto do veículo"}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="size-full object-cover"
+                                        />
+                                    )}
                                 </button>
                             </li>
                         );
                     })}
                 </ul>
             )}
+
+            {/* Um vídeo por vez: o visualizador fecha pondo o índice em `null`, que é o contrato
+                dele. Navegar entre vídeos aqui não faria sentido — quem quer percorrer a mídia toda
+                do carro abre a OS, onde a grade mostra tudo junto. */}
+            <PhotoLightbox
+                photos={vendo ? [{ id: vendo.id, url: vendo.url, legenda: legendaDaFoto(vendo), video: true }] : []}
+                index={vendo ? 0 : null}
+                onIndexChange={(i) => {
+                    if (i === null) setVendo(null);
+                }}
+            />
 
             {podeEditar && (
                 <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start text-sm font-semibold text-brand-secondary">
