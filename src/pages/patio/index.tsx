@@ -212,7 +212,7 @@ export default function PatioPage() {
                         <PatioCard
                             key={card.os.id}
                             card={card}
-                            telefone={card.os.cliente.telefone}
+                            telefone={card.os.cliente?.telefone}
                             readOnly={!podeAgir}
                             isBusy={osEmAcao === card.os.id}
                             onAcao={(qual) => executar(card, qual)}

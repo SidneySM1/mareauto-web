@@ -114,8 +114,13 @@ export default function OsDetalhePage() {
         );
     }
 
-    const telefone = os.cliente.telefone ?? os.cliente.telefoneMascarado;
-    const podeLigar = !!os.cliente.telefone && can("clientes.telefone_completo");
+    const telefone = os.cliente?.telefone ?? os.cliente?.telefoneMascarado ?? null;
+    const podeLigar = !!os.cliente?.telefone && can("clientes.telefone_completo");
+    // `cliente` e `veiculo` chegam nulos quando a linha sumiu do cadastro e a OS ficou apontando
+    // para o vazio (não há chave estrangeira em `customer_id`/`vehicle_id`). Era aqui que a tela
+    // inteira caía com "Cannot read properties of null (reading 'telefone')" — tela branca numa OS
+    // que existe, com o carro no pátio. Agora a OS abre e o aviso diz o que consertar.
+    const cadastroQuebrado = !os.cliente || !os.veiculo;
     const acaoPrimaria = ACAO_PRIMARIA[os.status];
     const podeEditarFotos = can("os.ver", ctx) && os.status !== "Delivered" && os.status !== "Cancelled";
 
@@ -151,37 +156,45 @@ export default function OsDetalhePage() {
             <header className="flex flex-col gap-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
-                        <VehiclePreview
-                            brand={os.veiculo.marca}
-                            modelFamily={os.veiculo.familia}
-                            year={os.veiculo.anoModelo}
-                            imageUrl={os.veiculo.imagemUrl}
-                            logoUrl={os.veiculo.logoUrl}
-                            category={os.veiculo.categoria}
-                            size="sm"
-                            className="hidden w-28 shrink-0 sm:block"
-                        />
+                        {os.veiculo && (
+                            <VehiclePreview
+                                brand={os.veiculo.marca}
+                                modelFamily={os.veiculo.familia}
+                                year={os.veiculo.anoModelo}
+                                imageUrl={os.veiculo.imagemUrl}
+                                logoUrl={os.veiculo.logoUrl}
+                                category={os.veiculo.categoria}
+                                size="sm"
+                                className="hidden w-28 shrink-0 sm:block"
+                            />
+                        )}
                         <div className="flex min-w-0 flex-col gap-1.5">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="text-display-xs font-semibold text-primary tabular-nums">OS #{os.numero}</h1>
                                 <StatusBadge status={os.status} size="lg" />
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                                <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />
-                                <span className="truncate text-md text-secondary">
-                                    {os.veiculo.marca} {os.veiculo.familia}
-                                    {os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}
-                                </span>
+                                {os.veiculo ? (
+                                    <>
+                                        <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />
+                                        <span className="truncate text-md text-secondary">
+                                            {os.veiculo.marca} {os.veiculo.familia}
+                                            {os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="truncate text-md text-secondary">Carro removido do cadastro</span>
+                                )}
                             </div>
                             {/* Cliente, telefone e o SELO DE NÍVEL do cabeçalho (NIVEIS §1.5;
                                 API §25). `md` porque é cabeçalho; `flex-wrap` para o selo descer em
                                 390 px em vez de empurrar o telefone para fora. */}
                             <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-md text-tertiary">
                                 <span className="min-w-0 truncate">
-                                    {os.cliente.nome}
+                                    {os.cliente?.nome ?? "Cliente removido do cadastro"}
                                     {telefone ? ` · ${telefone}` : ""}
                                 </span>
-                                <SelosDoCliente selo={os.cliente.selo} nomeVip={os.cliente.selo?.vipNome} corVip={os.cliente.selo?.vipCor} size="md" />
+                                <SelosDoCliente selo={os.cliente?.selo} nomeVip={os.cliente?.selo?.vipNome} corVip={os.cliente?.selo?.vipCor} size="md" />
                             </p>
 
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -221,17 +234,17 @@ export default function OsDetalhePage() {
                     {/* Atalhos do cliente: ligar e WhatsApp são o que a recepção mais usa. */}
                     <div className="flex shrink-0 flex-wrap gap-2">
                         {podeLigar && (
-                            <Button size="md" color="secondary" className="min-h-11" iconLeading={Phone} href={`tel:+${os.cliente.telefone}`}>
+                            <Button size="md" color="secondary" className="min-h-11" iconLeading={Phone} href={`tel:+${os.cliente?.telefone}`}>
                                 Ligar
                             </Button>
                         )}
-                        {podeLigar && os.cliente.temWhatsApp && (
+                        {podeLigar && os.cliente?.temWhatsApp && (
                             <Button
                                 size="md"
                                 color="secondary"
                                 className="min-h-11"
                                 iconLeading={MessageChatCircle}
-                                href={`https://wa.me/${os.cliente.telefone}`}
+                                href={`https://wa.me/${os.cliente?.telefone}`}
                             >
                                 WhatsApp
                             </Button>
@@ -257,6 +270,22 @@ export default function OsDetalhePage() {
                     datas={{ CheckedIn: os.recebidaEm, Ready: os.prontaEm, Delivered: os.entregueEm }}
                 />
                 <StatusStepper status={os.status} compact className="lg:hidden" />
+
+                {/* O cadastro quebrado vem ANTES de tudo: sem cliente, nenhuma mensagem sai e a
+                    pesquisa de satisfação nunca é enviada — e isso não aparece em lugar nenhum
+                    senão aqui. Não oferecemos botão de conserto porque não existe: a OS guarda o
+                    `customer_id` de quem sumiu, e nenhum endpoint troca esse vínculo. Prometer
+                    "Corrigir" com um link que não corrige seria pior que não ter botão. */}
+                {cadastroQuebrado && (
+                    <p className="flex items-start gap-2 rounded-lg bg-warning-primary px-3 py-2 text-sm text-warning-primary">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                        {!os.cliente && !os.veiculo
+                            ? "O cliente e o carro desta OS não estão mais no cadastro."
+                            : !os.cliente
+                              ? "O cliente desta OS não está mais no cadastro: nenhuma mensagem chega a ele e a pesquisa de satisfação não sai."
+                              : "O carro desta OS não está mais no cadastro."}
+                    </p>
+                )}
 
                 {os.status === "Cancelled" && os.motivoCancelamento && (
                     <p className="flex items-start gap-2 rounded-lg bg-error-primary px-3 py-2 text-sm text-error-primary">

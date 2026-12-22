@@ -16,6 +16,7 @@ import { SERVICE_ORDER_ORIGIN_LABELS, SERVICE_ORDER_STATUS_LABELS } from "@/lib/
 import { URGENCY_LABELS } from "@/lib/labels/base";
 import { FISCAL_DOCUMENT_TYPE_LABELS, dataCurta, dataHora, fuelLevelLabel, kmLabel, moneyLabel } from "@/lib/labels/os";
 import { useSettings } from "@/lib/settings";
+import { CARRO_REMOVIDO, nomeDoCliente } from "@/lib/cadastro-removido";
 
 export default function OsImprimirPage() {
     const { id = "" } = useParams();
@@ -69,19 +70,30 @@ export default function OsImprimirPage() {
         >
             <PrintSection title="Cliente e veículo">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-                    <Campo rotulo="Cliente" valor={os.cliente.nome} />
-                    <Campo rotulo="Telefone" valor={os.cliente.telefone ?? os.cliente.telefoneMascarado ?? "—"} />
+                    {/* No papel o "—" seria lido como campo em branco, e o papel vai para a mão do
+                        cliente: aqui o texto diz que a linha do cadastro sumiu. */}
+                    <Campo rotulo="Cliente" valor={nomeDoCliente(os.cliente)} />
+                    <Campo rotulo="Telefone" valor={os.cliente?.telefone ?? os.cliente?.telefoneMascarado ?? "—"} />
                     <Campo rotulo="Origem" valor={SERVICE_ORDER_ORIGIN_LABELS[os.origem]} />
-                    <Campo rotulo="Veículo" valor={`${os.veiculo.marca} ${os.veiculo.modelo}${os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}`} />
-                    <Campo rotulo="Cor" valor={os.veiculo.cor ?? "—"} />
+                    <Campo
+                        rotulo="Veículo"
+                        valor={
+                            os.veiculo
+                                ? `${os.veiculo.marca} ${os.veiculo.modelo}${os.veiculo.anoModelo ? ` ${os.veiculo.anoModelo}` : ""}`
+                                : CARRO_REMOVIDO
+                        }
+                    />
+                    <Campo rotulo="Cor" valor={os.veiculo?.cor ?? "—"} />
                     <Campo rotulo="Km entrada" valor={kmLabel(os.kmEntrada ?? checkin?.km ?? null)} />
                     <Campo rotulo="Km saída" valor={kmLabel(os.kmSaida)} />
                     <Campo rotulo="Combustível" valor={fuelLevelLabel(os.combustivelEntrada ?? checkin?.combustivel ?? null)} />
                     <Campo rotulo="Responsável" valor={os.mecanico?.nome ?? "—"} />
                 </dl>
-                <div className="mt-2">
-                    <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />
-                </div>
+                {os.veiculo && (
+                    <div className="mt-2">
+                        <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />
+                    </div>
+                )}
             </PrintSection>
 
             <PrintSection title="O que o cliente relatou">

@@ -31,6 +31,7 @@ import { useDeliverySteps } from "@/lib/os-extensions";
 import { FISCAL_DOCUMENT_TYPE_LABELS, dataHora, hora, kmLabel, moneyLabel } from "@/lib/labels/os";
 import { notify } from "@/lib/notify";
 import { useSettings } from "@/lib/settings";
+import { nomeDoCliente } from "@/lib/cadastro-removido";
 
 const METODOS: { id: AcceptanceMethod; label: string; hint: string }[] = [
     { id: "ScreenSignature", label: "Assinar aqui", hint: "O cliente assina nesta tela." },
@@ -117,7 +118,9 @@ export default function OsEntregaPage() {
     }, [pre.data]);
 
     useEffect(() => {
-        if (detalhe.data && !nomeAssinante) setNomeAssinante(detalhe.data.os.cliente.nome);
+        // Sem cliente no cadastro o campo fica em branco para a pessoa digitar quem retirou —
+        // é o nome de quem ASSINA, e inventar "Cliente removido" aqui iria para o termo impresso.
+        if (detalhe.data && !nomeAssinante) setNomeAssinante(detalhe.data.os.cliente?.nome ?? "");
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [detalhe.data]);
 
@@ -513,7 +516,7 @@ function EntregaConcluida({ resposta }: { resposta: EntregaResponse }) {
                 <CheckCircle className="size-10 text-fg-success-primary" />
                 <p className="text-display-sm font-semibold text-primary tabular-nums">OS #{resposta.os.numero} entregue</p>
                 <p className="text-md text-tertiary">
-                    {resposta.os.veiculo.placaFormatada ?? resposta.os.veiculo.familia} · {resposta.os.cliente.nome}
+                    {resposta.os.veiculo?.placaFormatada ?? resposta.os.veiculo?.familia} · {nomeDoCliente(resposta.os.cliente)}
                 </p>
                 {resposta.garantias.length > 0 && (
                     <div className="flex flex-col items-center gap-1">

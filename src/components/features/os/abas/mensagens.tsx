@@ -19,6 +19,7 @@ import { type OsDetalhe, osApi, osKeys } from "@/lib/api/os";
 import { useAuth } from "@/lib/auth";
 import { dataHora } from "@/lib/labels/os";
 import { notify } from "@/lib/notify";
+import { nomeDoCliente } from "@/lib/cadastro-removido";
 
 /** Cor do selo por estado da outbox — `Failed`/`Suppressed` precisam saltar aos olhos. */
 const CORES: Record<string, "gray" | "brand" | "success" | "warning" | "error"> = {
@@ -48,7 +49,17 @@ export function AbaMensagens({ detalhe }: { detalhe: OsDetalhe }) {
             <div className="flex items-center justify-between gap-2">
                 <h3 className="text-md font-semibold text-primary">Mensagens desta OS</h3>
                 <Can permission="mensagens.enviar_avulsa">
-                    <Button size="sm" color="secondary" className="min-h-11" iconLeading={Send01} onClick={() => setEnviarAberto(true)}>
+                    {/* Sem cliente no cadastro não existe para quem enviar: o backend devolve 422
+                        `cliente_removido` e a mensagem nunca sairia. Botão desligado com o motivo
+                        à mostra é melhor que botão que aceita o clique e falha depois. */}
+                    <Button
+                        size="sm"
+                        color="secondary"
+                        className="min-h-11"
+                        iconLeading={Send01}
+                        isDisabled={!detalhe.os.cliente}
+                        onClick={() => setEnviarAberto(true)}
+                    >
                         Enviar mensagem
                     </Button>
                 </Can>
@@ -111,7 +122,7 @@ function EnviarMensagemSheet({ open, onClose, detalhe }: { open: boolean; onClos
             open={open}
             onClose={onClose}
             title="Enviar mensagem ao cliente"
-            description={detalhe.os.cliente.nome}
+            description={nomeDoCliente(detalhe.os.cliente)}
             footer={
                 <div className="flex flex-col gap-2 sm:flex-row-reverse">
                     <Button
@@ -138,7 +149,7 @@ function EnviarMensagemSheet({ open, onClose, detalhe }: { open: boolean; onClos
                     value={texto}
                     onChange={setTexto}
                     maxLength={1000}
-                    recipient={detalhe.os.cliente.nome}
+                    recipient={nomeDoCliente(detalhe.os.cliente)}
                     placeholder="Escreva como você falaria no balcão."
                     footer="Vai pelo WhatsApp da oficina, respeitando a janela de envio."
                 />

@@ -37,6 +37,7 @@ import type { AcaoPatio, PatioCard as PatioCardDados } from "@/lib/api/execucao"
 import type { UsuarioResumo } from "@/lib/api/types";
 import { duracaoLabel, progressoLabel } from "@/lib/labels/execucao";
 import { prazoRelativo } from "@/lib/labels/os";
+import { nomeDoCarro, nomeDoCliente } from "@/lib/cadastro-removido";
 import { cx } from "@/utils/cx";
 
 export interface PatioCardProps {
@@ -136,11 +137,11 @@ export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onA
                 propaganda que algumas fotos de imprensa têm gravado na lataria. */}
             <header className="relative shrink-0 border-b border-secondary bg-gradient-to-br from-secondary via-primary to-secondary">
                 <VehiclePreview
-                    brand={os.veiculo.marca}
-                    modelFamily={os.veiculo.familia}
-                    year={os.veiculo.anoModelo}
-                    imageUrl={os.veiculo.imagemUrl}
-                    category={os.veiculo.categoria}
+                    brand={os.veiculo?.marca ?? ""}
+                    modelFamily={os.veiculo?.familia ?? ""}
+                    year={os.veiculo?.anoModelo ?? null}
+                    imageUrl={os.veiculo?.imagemUrl ?? null}
+                    category={os.veiculo?.categoria ?? "Car"}
                     size="lg"
                     // A bandeira do `VehiclePreview` nasce em `bottom-2 left-2`, exatamente onde o
                     // card põe a placa — as duas estavam uma por cima da outra. Aqui ela é
@@ -157,12 +158,12 @@ export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onA
                 />
 
                 <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-                    <BrandLogo brand={os.veiculo.marca} src={os.veiculo.logoUrl} size="md" onPhoto />
+                    <BrandLogo brand={os.veiculo?.marca ?? ""} src={os.veiculo?.logoUrl ?? null} size="md" onPhoto />
                     <StatusBadge status={os.status} size="sm" />
                 </div>
 
                 <div className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
-                    <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />
+                    {os.veiculo && <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="md" />}
                     <SeloDoResponsavel mecanico={os.mecanico} />
                 </div>
             </header>
@@ -188,9 +189,9 @@ export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onA
                 <div className="flex flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
                         <p className="min-w-0 truncate text-lg font-semibold text-primary">
-                            {os.veiculo.familia || os.veiculo.modelo}
-                            {os.veiculo.anoModelo ? ` · ${os.veiculo.anoModelo}` : ""}
-                            {os.veiculo.cor ? <span className="font-normal text-tertiary"> · {os.veiculo.cor}</span> : null}
+                            {nomeDoCarro(os.veiculo)}
+                            {os.veiculo?.anoModelo ? ` · ${os.veiculo.anoModelo}` : ""}
+                            {os.veiculo?.cor ? <span className="font-normal text-tertiary"> · {os.veiculo.cor}</span> : null}
                         </p>
                         <span className="mt-1 shrink-0 text-xs text-quaternary tabular-nums">#{os.numero}</span>
                     </div>
@@ -200,8 +201,8 @@ export function PatioCard({ card, onAcao, onPedirPeca, onChecklist, onFotos, onA
                         card de cliente e monta os links em E.164 (o `replace(/\D/g,"")` daqui
                         errava número sem o país). */}
                     <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate text-sm text-tertiary">{os.cliente.nome}</p>
-                        <ContactActions nome={os.cliente.nome} telefone={telefone} temWhatsApp={os.cliente.temWhatsApp} />
+                        <p className="min-w-0 truncate text-sm text-tertiary">{nomeDoCliente(os.cliente)}</p>
+                        <ContactActions nome={nomeDoCliente(os.cliente)} telefone={telefone} temWhatsApp={os.cliente?.temWhatsApp ?? false} />
                     </div>
                 </div>
 

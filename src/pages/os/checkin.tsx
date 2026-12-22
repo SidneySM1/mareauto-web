@@ -65,11 +65,11 @@ export default function OsCheckinPage() {
     useEffect(() => {
         const dados = detalhe.data;
         if (!dados) return;
-        setKm((atual) => atual ?? dados.checkin?.km ?? dados.os.kmEntrada ?? dados.os.veiculo.kmAtual ?? null);
+        setKm((atual) => atual ?? dados.checkin?.km ?? dados.os.kmEntrada ?? dados.os.veiculo?.kmAtual ?? null);
         setCombustivel((atual) => atual ?? dados.checkin?.combustivel ?? dados.os.combustivelEntrada ?? null);
         setPertences((atual) => atual || dados.checkin?.itensDeixados || dados.os.itensDeixados || "");
         setObservacoes((atual) => atual || dados.checkin?.observacoes || "");
-        setNomeAssinante((atual) => atual || dados.os.cliente.nome);
+        setNomeAssinante((atual) => atual || dados.os.cliente?.nome || "");
         setAvarias((atuais) =>
             atuais.length
                 ? atuais
@@ -215,7 +215,7 @@ export default function OsCheckinPage() {
                         </section>
                     )}
 
-                    <KmInput value={km} onChange={setKm} label="Km confirmado" lastKm={os.veiculo.kmAtual} size="lg" />
+                    <KmInput value={km} onChange={setKm} label="Km confirmado" lastKm={os.veiculo?.kmAtual ?? null} size="lg" />
 
                     <div className="flex flex-col gap-2">
                         <span className="text-sm font-medium text-secondary">Combustível</span>

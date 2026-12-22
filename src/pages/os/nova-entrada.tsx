@@ -39,6 +39,7 @@ import { veiculosApi } from "@/lib/api/veiculos";
 import type { PhotoSlot } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { nomeDoCliente } from "@/lib/cadastro-removido";
 
 const PASSOS: WizardStep[] = [
     { key: "veiculo", label: "Placa e veículo" },
@@ -99,6 +100,10 @@ export default function OsNovaEntradaPage() {
         const detalhe = osOrigem.data;
         if (!detalhe) return;
         const { os } = detalhe;
+        // Sem cliente ou sem carro não há o que repetir: copiar `clienteId`/`veiculoId` daqui
+        // criaria OUTRA OS apontando para o mesmo cadastro que sumiu. Foi exatamente assim que o
+        // estrago se espalhou — o carro órfão ganhou OS nova, já nascida órfã.
+        if (!os.cliente || !os.veiculo) return;
         aplicar({
             veiculoId: os.veiculo.id,
             veiculoResumo: os.veiculo,
@@ -387,7 +392,7 @@ function Sucesso({ resposta }: { resposta: EntradaResponse }) {
                 <p className="text-display-lg font-semibold text-primary tabular-nums">#{resposta.os.numero}</p>
                 <StatusBadge status={resposta.os.status} size="lg" />
                 <p className="text-md text-tertiary">
-                    {resposta.os.veiculo.placaFormatada ?? resposta.os.veiculo.familia} · {resposta.os.cliente.nome}
+                    {resposta.os.veiculo?.placaFormatada ?? resposta.os.veiculo?.familia} · {nomeDoCliente(resposta.os.cliente)}
                 </p>
 
                 {resposta.mensagem && (

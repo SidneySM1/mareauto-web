@@ -234,8 +234,20 @@ export interface OsResumo {
     status: ServiceOrderStatus;
     statusRotulo: string;
     origem: ServiceOrderOrigin;
-    cliente: ClienteResumo;
-    veiculo: VeiculoResumo;
+    /**
+     * `null` quando a linha do cliente sumiu do cadastro e a OS ficou apontando para o vazio.
+     *
+     * NÃO é estado normal: `ServiceOrder.CustomerId` é `Guid` obrigatório. Mas `customer_id` não
+     * tem chave estrangeira no banco (o vínculo entre módulos é Guid solto, sem navegação), então
+     * nada impede apagar o cliente e deixar a OS órfã — foi o que a limpeza dos dados de
+     * demonstração de 21/12/2026 fez com um carro cuja placa não casava com o filtro.
+     *
+     * O backend sempre disse a verdade (`ClienteResumo? Cliente` em `Dtos.cs`); era este tipo que
+     * mentia, e por isso `os.cliente.telefone` derrubava a tela inteira em vez de mostrar a OS.
+     */
+    cliente: ClienteResumo | null;
+    /** `null` pelo mesmo motivo de <c>cliente</c>: `vehicle_id` também não tem chave estrangeira. */
+    veiculo: VeiculoResumo | null;
     mecanico: UsuarioResumo | null;
     /** ISO UTC. */
     prazo: string | null;

@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import type { OsResumo } from "@/lib/api/types";
 import { SERVICE_ORDER_PRIORITY_LABELS } from "@/lib/labels/base";
 import { moneyLabel, prazoRelativo } from "@/lib/labels/os";
+import { nomeDoCarro, nomeDoCliente } from "@/lib/cadastro-removido";
 import { cx } from "@/utils/cx";
 
 export interface OsCardProps {
@@ -26,8 +27,8 @@ export function OsCard({ os, hideStatus, showTotal, className }: OsCardProps) {
         <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
             <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                    <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />
-                    <span className="truncate text-sm font-semibold text-primary">{os.veiculo.familia || os.veiculo.modelo}</span>
+                    {os.veiculo && <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />}
+                    <span className="truncate text-sm font-semibold text-primary">{nomeDoCarro(os.veiculo)}</span>
                 </div>
                 <span className="shrink-0 text-xs text-quaternary tabular-nums">#{os.numero}</span>
             </div>
@@ -36,8 +37,8 @@ export function OsCard({ os, hideStatus, showTotal, className }: OsCardProps) {
                 `shrink-0`: em 390 px quem encurta é o nome, nunca a placa nem o selo — e com o
                 módulo desligado `SelosDoCliente` não renderiza nada, então a linha não muda. */}
             <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-tertiary">
-                <span className="min-w-0 truncate">{os.cliente.nome}</span>
-                <SelosDoCliente selo={os.cliente.selo} nomeVip={os.cliente.selo?.vipNome} corVip={os.cliente.selo?.vipCor} size="sm" />
+                <span className="min-w-0 truncate">{nomeDoCliente(os.cliente)}</span>
+                <SelosDoCliente selo={os.cliente?.selo} nomeVip={os.cliente?.selo?.vipNome} corVip={os.cliente?.selo?.vipCor} size="sm" />
             </p>
 
             <div className="flex flex-wrap items-center gap-1.5">

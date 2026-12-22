@@ -29,6 +29,7 @@ import { OPEN_SERVICE_ORDER_STATUSES, type OsResumo, type ServiceOrderOrigin, ty
 import { useAuth } from "@/lib/auth";
 import { SERVICE_ORDER_ORIGIN_LABELS, SERVICE_ORDER_STATUS_LABELS } from "@/lib/labels/base";
 import { dataHora, moneyLabel, prazoRelativo } from "@/lib/labels/os";
+import { nomeDoCarro, nomeDoCliente } from "@/lib/cadastro-removido";
 import { OsKanbanBoard } from "@/pages/os/kanban";
 
 type Aba = "abertas" | "fechadas";
@@ -291,18 +292,18 @@ export default function OsListaPage() {
                                             </Table.Cell>
                                             <Table.Cell>
                                                 <div className="flex items-center gap-2">
-                                                    <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />
-                                                    <span className="truncate text-primary">{os.veiculo.familia || os.veiculo.modelo}</span>
+                                                    {os.veiculo && <PlateBadge plate={os.veiculo.placa} format={os.veiculo.formatoPlaca} size="sm" />}
+                                                    <span className="truncate text-primary">{nomeDoCarro(os.veiculo)}</span>
                                                 </div>
                                             </Table.Cell>
                                             <Table.Cell className="text-tertiary">
                                                 <span className="flex min-w-0 flex-wrap items-center gap-2">
-                                                    <span className="min-w-0 truncate">{os.cliente.nome}</span>
+                                                    <span className="min-w-0 truncate">{nomeDoCliente(os.cliente)}</span>
                                                     {/* Selo embutido no DTO da lista (API §25) — zero chamada por linha. */}
                                                     <SelosDoCliente
-                                                        selo={os.cliente.selo}
-                                                        nomeVip={os.cliente.selo?.vipNome}
-                                                        corVip={os.cliente.selo?.vipCor}
+                                                        selo={os.cliente?.selo}
+                                                        nomeVip={os.cliente?.selo?.vipNome}
+                                                        corVip={os.cliente?.selo?.vipCor}
                                                         size="sm"
                                                     />
                                                 </span>

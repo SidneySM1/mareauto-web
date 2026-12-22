@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { CargaDeMecanicos } from "@/components/features/execucao/carga-de-mecanicos";
 import { PatioCard } from "@/components/features/execucao/patio-card";
 import type { CargaDoMecanico, PatioCard as PatioCardDados } from "@/lib/api/execucao";
+import type { VeiculoResumo } from "@/lib/api/types";
 
 function render(elemento: React.ReactElement) {
     return renderToStaticMarkup(
@@ -24,6 +25,24 @@ function render(elemento: React.ReactElement) {
         </StrictMode>,
     );
 }
+
+// Fora do `card` porque dois testes precisam partir do veículo: o "sem foto nenhuma" e, agora que
+// `veiculo` pode ser nulo no tipo, não dá para espalhar `...card.os.veiculo`.
+const veiculo: VeiculoResumo = {
+    id: "v-1",
+    placa: "ABC1D23",
+    placaFormatada: "ABC-1D23",
+    formatoPlaca: "Mercosul",
+    marca: "Honda",
+    modelo: "Civic Sed. LXL 1.8 Flex",
+    familia: "Civic",
+    anoModelo: 2008,
+    cor: "Prata",
+    kmAtual: 146900,
+    imagemUrl: "/api/vehicles/preview/imagem?brand=Honda&model=Civic&year=2008",
+    logoUrl: "/api/vehicles/brands/Honda/logo",
+    categoria: "Car",
+};
 
 const card: PatioCardDados = {
     os: {
@@ -40,21 +59,7 @@ const card: PatioCardDados = {
             temWhatsApp: true,
             tipo: "Individual",
         },
-        veiculo: {
-            id: "v-1",
-            placa: "ABC1D23",
-            placaFormatada: "ABC-1D23",
-            formatoPlaca: "Mercosul",
-            marca: "Honda",
-            modelo: "Civic Sed. LXL 1.8 Flex",
-            familia: "Civic",
-            anoModelo: 2008,
-            cor: "Prata",
-            kmAtual: 146900,
-            imagemUrl: "/api/vehicles/preview/imagem?brand=Honda&model=Civic&year=2008",
-            logoUrl: "/api/vehicles/brands/Honda/logo",
-            categoria: "Car",
-        },
+        veiculo,
         mecanico: { id: "u-1", nome: "Diego Nascimento", papel: "Mechanic", avatarUrl: null, cor: "#7C3AED" },
         prazo: "2026-12-12T20:00:00Z",
         atrasada: false,
@@ -117,7 +122,7 @@ describe("PatioCard", () => {
             ...card,
             os: {
                 ...card.os,
-                veiculo: { ...card.os.veiculo, marca: "", familia: "", modelo: "Não identificado", imagemUrl: null, logoUrl: null },
+                veiculo: { ...veiculo, marca: "", familia: "", modelo: "Não identificado", imagemUrl: null, logoUrl: null },
             },
         };
         const html = render(<PatioCard card={semFoto} {...acoes} />);

@@ -105,10 +105,10 @@ const FILTRO: OsFiltro = {
     clienteAguardando: undefined,
 };
 
-async function renderizar(selo: SeloDeNivel | null) {
+async function renderizar(selo: SeloDeNivel | null, os: OsResumo = resumo(selo)) {
     const { default: OsListaPage } = await import("@/pages/os/lista");
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    qc.setQueryData(osKeys.lista(TENANT_ID, FILTRO), { items: [resumo(selo)], total: 1, page: 1, pageSize: 20 });
+    qc.setQueryData(osKeys.lista(TENANT_ID, FILTRO), { items: [os], total: 1, page: 1, pageSize: 20 });
     qc.setQueryData(osKeys.mecanicos(TENANT_ID), []);
 
     return renderToStaticMarkup(
@@ -146,6 +146,26 @@ describe("/os?vista=tabela · selo de nível na linha", () => {
         expect(html).not.toContain("Cliente Ouro");
         expect(html).not.toContain("Parceiro");
         expect(html).not.toContain("Nível");
+    });
+
+    // ── Cadastro apagado por baixo ──────────────────────────────────────────────────────────
+    // `customer_id`/`vehicle_id` não têm chave estrangeira (vínculo entre módulos é Guid solto), e
+    // a limpeza dos dados de demonstração de 21/12/2026 apagou um cliente deixando o carro em pé.
+    // O backend sempre devolveu `cliente: null` nesse caso; este tipo é que dizia o contrário, e a
+    // lista inteira morria com "Cannot read properties of null (reading 'nome')" — 40 OS saudáveis
+    // somem da tela por causa de uma.
+    it("uma OS com o cliente e o carro apagados não derruba a lista inteira", async () => {
+        const orfa: OsResumo = { ...resumo(null), cliente: null, veiculo: null };
+        const html = await renderizar(null, orfa);
+
+        expect(html).toContain("#1234");
+        expect(html).toContain("Em execução");
+        expect(html.length).toBeGreaterThan(2000);
+
+        // E diz o que houve, em vez de deixar a célula com cara de campo vazio: "—" ninguém
+        // conserta porque ninguém percebe.
+        expect(html).toContain("Cliente removido");
+        expect(html).toContain("Carro removido");
     });
 
     it("em 390 px a placa não é empurrada para fora: quem encurta é o nome", async () => {
