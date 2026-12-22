@@ -8,7 +8,20 @@
 // Nomes com prefixo PAGAMENTO_/PARCELA_/COMISSAO_ de propósito: `PAYMENT_STATUS_LABELS` seria a
 // quinta constante de "status" do barril de rótulos, e `PaymentStatus` (a situação da OS) já é do
 // módulo `os`.
-import type { CommissionStatus, PaymentChargeStatus, PaymentKind, PaymentMethod, PaymentRecordStatus, PaymentProvider, ReceivableStatus } from "@/lib/api/types";
+import type {
+    CommissionStatus,
+    PayableOrigin,
+    PayableRecurrence,
+    PayableScheduleStatus,
+    PayableStatus,
+    PayableWeekendRule,
+    PaymentChargeStatus,
+    PaymentKind,
+    PaymentMethod,
+    PaymentProvider,
+    PaymentRecordStatus,
+    ReceivableStatus,
+} from "@/lib/api/types";
 
 /** Formas de pagamento (FIN-01), na ordem em que o balcão usa. */
 export const PAGAMENTO_FORMA_LABELS: Record<PaymentMethod, string> = {
@@ -110,6 +123,7 @@ export const pedeReferencia = (metodo: PaymentMethod) => metodo === "Pix" || met
 export const ABAS_DO_FINANCEIRO = [
     { id: "hoje", label: "Hoje", href: "/financeiro" },
     { id: "receber", label: "A receber", href: "/financeiro/receber" },
+    { id: "a-pagar", label: "A pagar", href: "/financeiro/a-pagar" },
     { id: "comissoes", label: "Comissões", href: "/financeiro/comissoes" },
 ] as const;
 
@@ -235,3 +249,209 @@ export const MAX_PARCELAS_DO_ACORDO = 24;
 
 /** Limite do motivo de estorno/cancelamento (coluna `Notes` tem 500). */
 export const MAX_MOTIVO_FINANCEIRO = 500;
+
+// ════════════════════════════════════════════════════════════════════════════════════════════
+//  CONTAS A PAGAR (FIN-05)
+// ════════════════════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Classe do texto do vencimento conforme a urgência. Estava solto em `pages/financeiro/receber.tsx`;
+ * mudou de casa quando a tela A pagar passou a precisar do MESMO tom — duas cópias divergiriam no
+ * primeiro ajuste de cor, e aí a mesma urgência teria duas aparências no mesmo módulo.
+ */
+export const CLASSE_DO_TOM_DE_VENCIMENTO = {
+    default: "text-tertiary",
+    warning: "font-medium text-warning-primary",
+    error: "font-medium text-error-primary",
+} as const;
+
+export const CONTA_STATUS_LABELS: Record<PayableStatus, string> = {
+    Pending: "Em aberto",
+    Paid: "Paga",
+    Overdue: "Vencida",
+    Cancelled: "Cancelada",
+};
+
+export const CONTA_STATUS_COLORS: Record<PayableStatus, "blue" | "success" | "error" | "gray"> = {
+    Pending: "blue",
+    Paid: "success",
+    Overdue: "error",
+    Cancelled: "gray",
+};
+
+export const CONTA_ORIGEM_LABELS: Record<PayableOrigin, string> = {
+    Manual: "Lançada na mão",
+    Recurrence: "Conta fixa",
+    PurchaseOrder: "Pedido de compra",
+    Commission: "Comissão da equipe",
+    Payroll: "Salário",
+};
+
+export const CONTA_FIXA_STATUS_LABELS: Record<PayableScheduleStatus, string> = {
+    Active: "Ativa",
+    Paused: "Pausada",
+    Ended: "Encerrada",
+};
+
+export const CONTA_FIXA_STATUS_COLORS: Record<PayableScheduleStatus, "success" | "warning" | "gray"> = {
+    Active: "success",
+    Paused: "warning",
+    Ended: "gray",
+};
+
+/**
+ * A pergunta do formulário é "Com que frequência?", e a palavra "recorrência" não aparece em lugar
+ * nenhum da tela: quem lança a conta de luz não pensa em recorrência, pensa em "todo mês".
+ */
+export const CONTA_PERIODICIDADE_LABELS: Record<PayableRecurrence, string> = {
+    Weekly: "Toda semana",
+    Biweekly: "A cada 15 dias",
+    Monthly: "Todo mês",
+    Quarterly: "A cada 3 meses",
+    Semiannual: "A cada 6 meses",
+    Annual: "Todo ano",
+};
+
+/** A ordem do seletor: as que uma oficina de bairro usa primeiro. */
+export const CONTA_PERIODICIDADES: PayableRecurrence[] = ["Monthly", "Weekly", "Biweekly", "Quarterly", "Semiannual", "Annual"];
+
+export const CONTA_FIM_DE_SEMANA_LABELS: Record<PayableWeekendRule, string> = {
+    KeepDay: "Mantém a data",
+    PreviousBusinessDay: "Antecipa para a sexta",
+    NextBusinessDay: "Adia para a segunda",
+};
+
+/** Filtros do painel A pagar e as situações que cada um pede à API. */
+export const FILTROS_DE_PAGAR = [
+    { id: "abertas", label: "Em aberto" },
+    { id: "vence_hoje", label: "Vence hoje" },
+    { id: "vencidas", label: "Vencidas" },
+    { id: "pagas", label: "Pagas" },
+    { id: "todas", label: "Todas" },
+] as const;
+
+export type FiltroDePagar = (typeof FILTROS_DE_PAGAR)[number]["id"];
+
+export const STATUS_DO_FILTRO_DE_PAGAR: Record<FiltroDePagar, PayableStatus[] | undefined> = {
+    abertas: ["Pending", "Overdue"],
+    vence_hoje: ["Pending", "Overdue"],
+    vencidas: ["Overdue"],
+    pagas: ["Paid"],
+    todas: undefined,
+};
+
+/** Teto de repetições de uma conta fixa (o mesmo do backend). */
+export const MAX_VEZES_DA_CONTA_FIXA = 60;
+
+/** Quantos vencimentos a prévia do formulário mostra. */
+export const OCORRENCIAS_NA_PREVIA = 3;
+
+/**
+ * `YYYY-MM-DD` + n dias, sem passar por `Date` local. A irmã de `somarMeses`, para a periodicidade
+ * semanal e quinzenal — ali não há "dia do mês" para escorregar, é contagem de dias.
+ */
+export function somarDias(iso: string, dias: number): string {
+    const [ano, mes, dia] = iso.slice(0, 10).split("-").map(Number);
+    if (!ano || !mes || !dia) return iso;
+    const d = new Date(Date.UTC(ano, mes - 1, dia + dias));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Sábado ou domingo?
+ *
+ * Usa `Date.UTC` e NUNCA `new Date(iso)`: a segunda forma interpreta a string como meia-noite UTC
+ * e, em fuso negativo, devolve o dia ANTERIOR — a mesma armadilha que `dataDeVencimento` já
+ * documenta neste arquivo.
+ */
+export function caiNoFimDeSemana(iso: string): boolean {
+    const [ano, mes, dia] = iso.slice(0, 10).split("-").map(Number);
+    if (!ano || !mes || !dia) return false;
+    const semana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+    return semana === 0 || semana === 6;
+}
+
+/** Desloca sábado e domingo conforme a regra. Nunca fala em "dia útil" — não há feriados aqui. */
+export function ajustarFimDeSemana(iso: string, regra: PayableWeekendRule): string {
+    if (regra === "KeepDay" || !caiNoFimDeSemana(iso)) return iso;
+
+    const [ano, mes, dia] = iso.slice(0, 10).split("-").map(Number);
+    const sabado = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay() === 6;
+
+    return regra === "PreviousBusinessDay" ? somarDias(iso, sabado ? -1 : -2) : somarDias(iso, sabado ? 2 : 1);
+}
+
+/** Quantos meses cada ciclo avança. Semanal e quinzenal não passam por aqui. */
+function mesesPorCiclo(periodicidade: PayableRecurrence): number {
+    if (periodicidade === "Quarterly") return 3;
+    if (periodicidade === "Semiannual") return 6;
+    if (periodicidade === "Annual") return 12;
+    return 1;
+}
+
+/**
+ * OS PRÓXIMOS VENCIMENTOS de uma conta fixa — a prévia que o formulário mostra.
+ *
+ * <b>Cada data sai da ÂNCORA, nunca da anterior.</b> Encadear produz 31/01 → 28/02 → 28/03, e daí
+ * em diante o aluguel é todo dia 28 para sempre: o defeito nasce em janeiro e só aparece em março.
+ * É o mesmo princípio que `dividirEmParcelas` já usa para o carnê, e o mesmo do backend — se os
+ * dois divergirem, a prévia mente sobre o que vai ser criado.
+ *
+ * O ajuste de fim de semana é da OCORRÊNCIA e não vira a nova âncora, senão um deslocamento
+ * arrastaria a série inteira.
+ */
+export function proximasOcorrencias(
+    ancora: string,
+    periodicidade: PayableRecurrence,
+    quantidade: number,
+    regraFimDeSemana: PayableWeekendRule = "KeepDay",
+): string[] {
+    const quantas = Math.max(0, Math.trunc(quantidade));
+    const datas: string[] = [];
+
+    for (let i = 0; i < quantas; i++) {
+        const bruta =
+            periodicidade === "Weekly"
+                ? somarDias(ancora, 7 * i)
+                : periodicidade === "Biweekly"
+                  ? somarDias(ancora, 14 * i)
+                  : somarMeses(ancora, mesesPorCiclo(periodicidade) * i);
+
+        datas.push(ajustarFimDeSemana(bruta, regraFimDeSemana));
+    }
+    return datas;
+}
+
+/** "dia 5" / "dia 31" a partir de `YYYY-MM-DD`. */
+export function rotuloDoDiaDoMes(iso: string): string {
+    const dia = Number(iso.slice(8, 10));
+    return Number.isFinite(dia) && dia > 0 ? `dia ${dia}` : "";
+}
+
+/** A regra numa frase, como a lista de contas fixas mostra. */
+export function resumoDaContaFixa(
+    periodicidade: PayableRecurrence,
+    vencimento: string,
+    regraFimDeSemana: PayableWeekendRule = "KeepDay",
+): string {
+    const quando = CONTA_PERIODICIDADE_LABELS[periodicidade];
+    const dia = periodicidade === "Weekly" || periodicidade === "Biweekly" ? "" : `, ${rotuloDoDiaDoMes(vencimento)}`;
+
+    const fds =
+        regraFimDeSemana === "PreviousBusinessDay"
+            ? " Sábado ou domingo antecipa para a sexta."
+            : regraFimDeSemana === "NextBusinessDay"
+              ? " Sábado ou domingo adia para a segunda."
+              : "";
+
+    return `${quando}${dia}.${fds}`;
+}
+
+/**
+ * O dia escolhido não existe em todo mês? É aviso, nunca erro: a conta cai no último dia do mês
+ * curto e VOLTA ao dia escolhido no mês seguinte.
+ */
+export function diaQueNaoExisteEmTodoMes(vencimento: string, periodicidade: PayableRecurrence): boolean {
+    if (periodicidade === "Weekly" || periodicidade === "Biweekly") return false;
+    return Number(vencimento.slice(8, 10)) >= 29;
+}

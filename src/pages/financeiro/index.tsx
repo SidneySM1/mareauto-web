@@ -9,7 +9,7 @@
 // O seletor de dia olha para trás (ontem, anteontem): o fechamento de caixa acontece no dia seguinte.
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, BankNote01, Clock, TrendUp02 } from "@untitledui/icons";
+import { AlertCircle, ArrowUpRight, BankNote01, Clock, TrendUp02 } from "@untitledui/icons";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { AbasDoFinanceiro } from "@/components/features/financeiro/abas";
@@ -19,6 +19,7 @@ import { FilterBar } from "@/components/shared/filter-bar";
 import { type KpiItem, KpiStrip } from "@/components/shared/kpi-strip";
 import { SkeletonList } from "@/components/shared/skeleton-list";
 import { financeiroApi, financeiroKeys } from "@/lib/api/financeiro";
+import { contasAPagarApi } from "@/lib/api/financeiro-pagar";
 import { useAuth } from "@/lib/auth";
 import { dataDeVencimento, hojeMaisDias } from "@/lib/labels/financeiro";
 import { keepWithin } from "@/lib/query";
@@ -47,6 +48,15 @@ export default function FinanceiroPage() {
 
     const resumo = consulta.data;
 
+    // Consulta PRÓPRIA para o lado da saída. O `/financeiro/resumo` é de entrada e tem teste
+    // próprio; acrescentar campos lá faria uma rota responder a duas perguntas e os dois lados
+    // passariam a invalidar juntos sem precisar.
+    const aPagar = useQuery({
+        queryKey: financeiroKeys.aPagarResumo(tenant?.id),
+        queryFn: () => contasAPagarApi.resumo(),
+        staleTime: 60_000,
+    });
+
     const kpis: KpiItem[] = [
         {
             key: "recebido",
@@ -66,6 +76,17 @@ export default function FinanceiroPage() {
             hint: "Parcelas em aberto",
             icon: Clock,
             href: "/financeiro/receber",
+        },
+        {
+            // Entra em TERCEIRO, logo depois do par recebido/a receber: recebido e pago lado a lado
+            // é a leitura do dia, e separá-los faria a pessoa somar de cabeça.
+            key: "pagar",
+            label: "A pagar hoje",
+            value: formatMoney(aPagar.data?.venceHoje ?? 0),
+            hint: aPagar.data?.qtdVencidas ? `${aPagar.data.qtdVencidas} conta(s) vencida(s)` : "Nada atrasado",
+            icon: ArrowUpRight,
+            tone: aPagar.data?.qtdVencidas ? "error" : "default",
+            href: "/financeiro/a-pagar?filtro=vence_hoje",
         },
         {
             key: "vencido",
@@ -95,7 +116,7 @@ export default function FinanceiroPage() {
 
             <AbasDoFinanceiro atual="hoje" />
 
-            <KpiStrip items={kpis} isLoading={consulta.isPending} columns={4} />
+            <KpiStrip items={kpis} isLoading={consulta.isPending} columns={5} />
 
             <FilterBar aria-label="Dia do resumo" options={DIAS.map((d) => ({ id: d.id, label: d.label }))} value={offset} onChange={setOffset} />
 

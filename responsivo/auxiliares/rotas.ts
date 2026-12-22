@@ -91,6 +91,28 @@ export function montarRotas(contexto: ContextoDasRotas): Rota[] {
             porQue: "`h-dvh` + `overflow-hidden` ainda na raiz (`pages/radar/index.tsx:510`); 3 commits de conserto; maior densidade de `fixed`/`min-w-` do projeto",
         },
         {
+            // FIN-05. Nenhuma rota de `/financeiro*` era medida, e esta é a PRIMEIRA tela do
+            // sistema com linha de filtros de TRÊS controles (chips + busca + categoria) e com
+            // descrição, selo, valor, data e ação no mesmo cartão de 390 px. É o caso exato para
+            // que a suíte foi feita — e de quebra passa a cobrir a aba A receber, que tem o mesmo
+            // cartão e também nunca foi medida.
+            nome: "a-pagar",
+            rotulo: "/financeiro/a-pagar",
+            caminho: "/financeiro/a-pagar",
+            seletorDePronto: "main h1",
+            // `table tbody tr` no desktop, `article` no celular — as duas montagens contam.
+            seletorDeDado: "table tbody tr, article",
+            porQue: "linha de filtros de 3 controles em 390 px + cartão com descrição, selo de origem, valor, data e ação",
+        },
+        {
+            nome: "financeiro",
+            rotulo: "/financeiro",
+            caminho: "/financeiro",
+            seletorDePronto: "main h1",
+            seletorDeDado: null,
+            porQue: "trilho de CINCO KPIs em 390 px (era quatro antes de contas a pagar)",
+        },
+        {
             nome: "patio",
             rotulo: "/patio",
             caminho: "/patio",

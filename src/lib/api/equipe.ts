@@ -33,6 +33,15 @@ export interface Membro {
     especialidades: string[];
     /** Dono ou Gerente que também põe a mão no carro — entra na lista de responsável pela OS. */
     atendeNoPatio: boolean;
+    /**
+     * Salário ou pró-labore mensal (FIN-05). DADO SENSÍVEL: vem `null` para quem não tem
+     * `financeiro.ver`, e `null` aqui quer dizer "não dá para saber" — não "não tem salário".
+     */
+    salarioMensal: number | null;
+    /** Dia do mês do pagamento. Mesma regra de visibilidade do salário. */
+    diaDoPagamento: number | null;
+    /** Já existe conta fixa do salário desta pessoa (ativa ou pausada). */
+    temContaFixaDeSalario: boolean;
     /** Como a EQUIPE lê o papel: "Dono · Mecânico" com o marcador, "Dono" sem. Nunca vai ao cliente. */
     papelRotuloCompleto: string;
     comissaoPercentual: number | null;
@@ -78,6 +87,17 @@ export interface AtualizarMembroBody {
     notificarPorWhatsApp?: boolean;
     /** Só aceito para Dono e Gerente; nos outros papéis o servidor recusa com 400. */
     atendeNoPatio?: boolean;
+    /** Exige `financeiro.pagar`; 0 limpa o campo. */
+    salarioMensal?: number | null;
+    /** Exige `financeiro.pagar`. */
+    diaDoPagamento?: number | null;
+}
+
+/** O que a conta fixa do salário devolve ao ser gerada da ficha. */
+export interface ContaFixaDeSalario {
+    contaFixaId: string;
+    proximoVencimento: string | null;
+    geradas: number;
 }
 
 export interface MembroAtualizado {
@@ -142,6 +162,13 @@ export const equipeApi = {
 
     /** `equipe.editar`. Desativar preserva o histórico e derruba as sessões vivas. */
     mudarAtivo: (id: string, ativo: boolean) => request<Membro>(`/equipe/${id}/ativo`, { method: "PATCH", body: { ativo } }),
+
+    /**
+     * O salário da ficha vira conta fixa mensal (FIN-05). Idempotente: chamar duas vezes devolve a
+     * MESMA regra — o sistema repete o valor definido, nunca calcula folha.
+     */
+    gerarContaFixaDeSalario: (id: string, body: { valor?: number | null; diaDoPagamento?: number | null } = {}) =>
+        request<ContaFixaDeSalario>(`/equipe/${id}/conta-fixa-salario`, { method: "POST", body }),
 
     /** Próprio usuário. */
     perfil: () => request<Perfil>("/equipe/perfil"),

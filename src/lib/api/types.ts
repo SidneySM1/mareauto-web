@@ -158,6 +158,25 @@ export type PaymentProvider = "Static" | "Asaas" | "Stripe";
 /** Situação da COBRANÇA emitida — não confundir com a do recebimento (`PaymentRecordStatus`). */
 export type PaymentChargeStatus = "Pending" | "Paid" | "Expired" | "Cancelled" | "Failed";
 export type ReceivableStatus = "Pending" | "Paid" | "Overdue" | "Cancelled";
+
+// ── Contas a pagar (FIN-05) ────────────────────────────────────────────────
+//
+// `PayableStatus` tem as MESMAS quatro chaves de `ReceivableStatus`, de propósito: pagamento
+// parcial é `Pending` com `pago > 0`, como já acontece na parcela. Um quinto estado pediria uma
+// quinta cor de badge e um quinto rótulo em cada `Record` — e `Record` sem a chave usada mostra
+// "undefined" na tela.
+export type PayableStatus = "Pending" | "Paid" | "Overdue" | "Cancelled";
+
+export type PayableOrigin = "Manual" | "Recurrence" | "PurchaseOrder" | "Commission" | "Payroll";
+
+export type PayableScheduleStatus = "Active" | "Paused" | "Ended";
+
+export type PayableRecurrence = "Weekly" | "Biweekly" | "Monthly" | "Quarterly" | "Semiannual" | "Annual";
+
+/** O que fazer quando o vencimento cai em SÁBADO OU DOMINGO. Nunca se fala em "dia útil". */
+export type PayableWeekendRule = "KeepDay" | "PreviousBusinessDay" | "NextBusinessDay";
+
+export type ExpenseCategoryKind = "Fixed" | "Variable" | "People" | "Taxes";
 export type CommissionStatus = "Pending" | "Approved" | "Paid";
 
 // ── Objetos resumidos (API §0) ─────────────────────────────────────────────

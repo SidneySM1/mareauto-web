@@ -12,6 +12,7 @@
 // e a OS nunca sai de `Later`) e o campo `quantidade`/`primeiroVencimento` em `pagar-depois`, que é
 // o que o passo Pagamento manda em vez de montar as parcelas no cliente.
 import { request } from "./client";
+import type { APagarFiltro } from "./financeiro-pagar";
 import type { PageParams } from "./client";
 import type {
     CommissionStatus,
@@ -397,4 +398,15 @@ export const financeiroKeys = {
     cobranca: (tenantId: string | null | undefined, cobrancaId: string) => ["financeiro", tenantId ?? null, "cobranca", cobrancaId] as const,
     comissoes: (tenantId: string | null | undefined, periodo: string | null, usuarioId: string | null) =>
         ["financeiro", tenantId ?? null, "comissoes", periodo, usuarioId] as const,
+
+    // Contas a pagar (FIN-05). As chaves moram AQUI, e não no `financeiro-pagar.ts`, porque
+    // `todas()` é o prefixo que invalida o módulo inteiro — duas fontes de chave para o mesmo
+    // módulo é como se perde uma invalidação em silêncio.
+    aPagar: (tenantId: string | null | undefined, filtro: APagarFiltro) =>
+        ["financeiro", tenantId ?? null, "a-pagar", filtro] as const,
+    aPagarResumo: (tenantId: string | null | undefined) => ["financeiro", tenantId ?? null, "a-pagar", "resumo"] as const,
+    contaAPagar: (tenantId: string | null | undefined, contaId: string) =>
+        ["financeiro", tenantId ?? null, "a-pagar", "conta", contaId] as const,
+    contasFixas: (tenantId: string | null | undefined) => ["financeiro", tenantId ?? null, "contas-fixas"] as const,
+    categoriasDeDespesa: (tenantId: string | null | undefined) => ["financeiro", tenantId ?? null, "categorias"] as const,
 };

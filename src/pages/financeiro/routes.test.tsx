@@ -36,8 +36,16 @@ describe("pages/financeiro/routes", () => {
         expect(passo!.element).toBeTruthy();
     });
 
-    it("declara as três telas de TELAS §3.20", () => {
-        expect(financeiroRoutes.map((r) => r.path)).toEqual(["/financeiro", "/financeiro/receber", "/financeiro/comissoes"]);
+    it("declara as cinco telas de TELAS §3.20", () => {
+        // A ordem é a da navegação: Hoje, A receber, A pagar, as contas fixas (filha de A pagar) e
+        // Comissões. `contas-fixas` não é aba — cinco abas começam a cortar em 390 px.
+        expect(financeiroRoutes.map((r) => r.path)).toEqual([
+            "/financeiro",
+            "/financeiro/receber",
+            "/financeiro/a-pagar",
+            "/financeiro/contas-fixas",
+            "/financeiro/comissoes",
+        ]);
         for (const rota of financeiroRoutes) expect(rota.element).toBeTruthy();
     });
 

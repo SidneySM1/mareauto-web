@@ -13,6 +13,7 @@ import { equipeApi } from "./equipe";
 import { estoqueApi } from "./estoque";
 import { execucaoApi } from "./execucao";
 import { financeiroApi } from "./financeiro";
+import { contasAPagarApi } from "./financeiro-pagar";
 import { garantiaApi } from "./garantia";
 import { iaApi } from "./ia";
 import { integracoesApi } from "./integracoes";
@@ -51,6 +52,7 @@ export const api = {
     execucao: execucaoApi,
     garantia: garantiaApi,
     financeiro: financeiroApi,
+    contasAPagar: contasAPagarApi,
     lembretes: lembretesApi,
     busca: buscaApi,
     configuracoes: configuracoesApi,

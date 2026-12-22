@@ -94,6 +94,9 @@ const MATRIX = {
     // Recepção recebe na entrega
     "financeiro.receber": "✓✓✓---✓-",
     "financeiro.pagar_depois": "✓✓----✓-",
+    // Contas a pagar (FIN-05). A Recepção fica de fora: ela recebe no balcão, e decidir o que a
+    // OFICINA paga é outra coisa — a tela mostra aluguel, pró-labore e salário.
+    "financeiro.pagar":        "✓✓----✓-",
     // Mecânico vê as próprias comissões
     "financeiro.comissoes": "✓✓--p-✓-",
     "pesquisa.ver": "✓✓✓✓----",

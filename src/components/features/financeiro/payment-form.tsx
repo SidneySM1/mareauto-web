@@ -12,7 +12,7 @@
 // digita. Sem isso, toda entrega começa com um campo vazio e um cálculo de cabeça.
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, CreditCard01, Paperclip, Wallet02 } from "@untitledui/icons";
+import { CheckCircle, CreditCard01, Wallet02 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
@@ -21,7 +21,6 @@ import { MoneyInput } from "@/components/shared/money-input";
 import { PercentInput } from "@/components/shared/percent-input";
 import { PixCode } from "@/components/shared/pix-code";
 import { errorMessage } from "@/lib/api";
-import { authApi } from "@/lib/api/auth";
 import type { FinanceiroDaOs } from "@/lib/api/financeiro";
 import { financeiroApi, financeiroKeys } from "@/lib/api/financeiro";
 import { osKeys } from "@/lib/api/os";
@@ -29,6 +28,7 @@ import type { PaymentKind, PaymentMethod } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { PAGAMENTO_FORMAS, PAGAMENTO_FORMA_LABELS, PIX_PROVEDOR_LABELS, aceitaParcelamento, pedeReferencia } from "@/lib/labels/financeiro";
 import { notify } from "@/lib/notify";
+import { ComprovanteInput } from "@/components/shared/comprovante-input";
 import { formatMoney, roundMoney } from "@/utils/money";
 import { ChargePanel } from "./charge-panel";
 
@@ -276,59 +276,3 @@ export function PaymentForm({ dados, onRegistrado, semPix, className }: PaymentF
     );
 }
 
-/**
- * Comprovante do pagamento externo (pedido do dono: "pagamento externo, para ficar registrado, com
- * comprovante opcional").
- *
- * Sobe na hora para `POST /api/arquivos` e guarda só a CHAVE, que vai no corpo do pagamento. Subir
- * antes de registrar é o que deixa o anexo opcional de verdade: se a pessoa desistir do anexo, o
- * pagamento entra igual; se o upload falhar, o pagamento também entra — o aviso aparece e o papel
- * pode ser anexado depois na aba Financeiro.
- */
-function ComprovanteInput({ chave, onChave, isDisabled }: { chave: string | null; onChave: (chave: string | null) => void; isDisabled?: boolean }) {
-    const [enviando, setEnviando] = useState(false);
-
-    async function escolher(arquivo: File | null) {
-        if (!arquivo) return;
-        setEnviando(true);
-        try {
-            const enviado = await authApi.upload(arquivo);
-            onChave(enviado.id);
-            notify.success("Comprovante anexado");
-        } catch (e) {
-            notify.warning("Não deu para anexar o comprovante", errorMessage(e));
-        } finally {
-            setEnviando(false);
-        }
-    }
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-secondary">Comprovante (opcional)</span>
-
-            {chave ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-2">
-                    <Paperclip className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-secondary">Comprovante anexado</span>
-                    <Button size="sm" color="link-destructive" className="min-h-11" onClick={() => onChave(null)} isDisabled={isDisabled}>
-                        Remover
-                    </Button>
-                </div>
-            ) : (
-                <label className="flex min-h-11 w-max cursor-pointer items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-secondary ring-1 ring-secondary ring-inset hover:bg-primary_hover">
-                    <Paperclip className="size-4 text-fg-quaternary" aria-hidden="true" />
-                    {enviando ? "Enviando…" : "Anexar comprovante"}
-                    <input
-                        type="file"
-                        accept="image/*,application/pdf"
-                        className="sr-only"
-                        disabled={isDisabled || enviando}
-                        onChange={(e) => escolher(e.target.files?.[0] ?? null)}
-                    />
-                </label>
-            )}
-
-            <p className="text-xs text-quaternary">Foto do comprovante do PIX, do depósito ou do recibo da maquininha. Dá para registrar sem.</p>
-        </div>
-    );
-}

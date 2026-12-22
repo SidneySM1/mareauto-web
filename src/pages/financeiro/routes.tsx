@@ -21,6 +21,8 @@ import { RoleGate } from "@/components/shared/role-gate";
 import { registerDeliveryStep, registerOsTab } from "@/lib/os-extensions";
 import ComissoesPage from "@/pages/financeiro/comissoes";
 import FinanceiroPage from "@/pages/financeiro/index";
+import APagarPage from "@/pages/financeiro/a-pagar";
+import ContasFixasPage from "@/pages/financeiro/contas-fixas";
 import ReceberPage from "@/pages/financeiro/receber";
 
 /**
@@ -57,7 +59,7 @@ registerDeliveryStep({
 /**
  * Rotas internas (com sessão e AppLayout), já com o RoleGate da permissão.
  *
- * As três telas exigem `financeiro.ver` — exceto Comissões, que o MECÂNICO abre para ver as suas
+ * As telas exigem `financeiro.ver` — exceto Comissões, que o MECÂNICO abre para ver as suas
  * (REQUISITOS §3, marcador `p` em `financeiro.comissoes`); o recorte "só as próprias" é feito no
  * servidor, não escondido aqui.
  */
@@ -75,6 +77,25 @@ export const financeiroRoutes: RouteObject[] = [
         element: (
             <RoleGate permission="financeiro.ver" module="financeiro">
                 <ReceberPage />
+            </RoleGate>
+        ),
+    },
+    {
+        // A pagar e as contas fixas pedem `financeiro.ver` para ENTRAR; lançar e dar baixa pede
+        // `financeiro.pagar`, conferido botão a botão com `<Can>` e no servidor. Assim o Dono que
+        // só olha o painel não vê botão que o 403 depois recusaria.
+        path: "/financeiro/a-pagar",
+        element: (
+            <RoleGate permission="financeiro.ver" module="financeiro">
+                <APagarPage />
+            </RoleGate>
+        ),
+    },
+    {
+        path: "/financeiro/contas-fixas",
+        element: (
+            <RoleGate permission="financeiro.ver" module="financeiro">
+                <ContasFixasPage />
             </RoleGate>
         ),
     },
