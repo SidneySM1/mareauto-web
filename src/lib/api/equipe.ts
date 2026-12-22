@@ -96,6 +96,9 @@ export interface AtualizarMembroBody {
 /** O que a conta fixa do salário devolve ao ser gerada da ficha. */
 export interface ContaFixaDeSalario {
     contaFixaId: string;
+    /** A PRIMEIRA conta criada — é o que a tela anuncia. */
+    primeiroVencimento: string | null;
+    /** A próxima a nascer, já depois das que couberam na janela de adiantamento. */
     proximoVencimento: string | null;
     geradas: number;
 }

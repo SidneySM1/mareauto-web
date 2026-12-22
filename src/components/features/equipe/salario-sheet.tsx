@@ -57,7 +57,7 @@ export function SalarioSheet({ membro, open, onClose }: SalarioSheetProps) {
             if (!gerarContaFixa || !valor) return null;
 
             const conta = await equipeApi.gerarContaFixaDeSalario(membro!.id, { valor, diaDoPagamento: diaNumero });
-            return conta.proximoVencimento;
+            return conta.primeiroVencimento;
         },
         onSuccess: (proximo) => {
             // Prefixo do módulo inteiro, como a tela de equipe já faz: lista, membro e perfil.
