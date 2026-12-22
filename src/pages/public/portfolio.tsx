@@ -151,6 +151,25 @@ export default function PortfolioPublicoPage() {
                 )}
 
                 <PublicContato endereco={dados.endereco} horarios={dados.horarios} telefone={dados.telefone} />
+
+                {/* O SÍMBOLO DO SISTEMA MORA AQUI, e não na capa (pedido do dono em 14/12/2026).
+                    A capa é da OFICINA: pôr a marca do Maré Auto lá faria uma oficina qualquer
+                    parecer se chamar Maré Auto. No rodapé ele diz a verdade — quem fez a vitrine —,
+                    que é o mesmo lugar onde Linktree, Calendly e afins põem o deles.
+
+                    `rel="noopener"` e alvo novo: a pessoa está no meio de escolher uma oficina; a
+                    vitrine dela não pode ser substituída por um site de produto. */}
+                <footer className="flex justify-center pt-1 pb-2">
+                    <a
+                        href="https://mareauto.site"
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="flex min-h-11 items-center gap-2 rounded-full px-3 text-xs text-tertiary outline-focus-ring transition hover:text-secondary focus-visible:outline-2"
+                    >
+                        <img src="/brand/logo.svg" alt="" className="h-4 w-auto opacity-70" />
+                        <span>Vitrine feita com Maré Auto</span>
+                    </a>
+                </footer>
             </div>
 
             {linkDoWhatsApp && (

@@ -78,3 +78,40 @@ describe("TotalsBar · a linha de ações quebra em vez de transbordar a coluna 
         expect(html).not.toMatch(/justify-end/);
     });
 });
+
+// "Nenhum item no orçamento ainda." embaixo de uma lista CHEIA de itens.
+//
+// Essas linhas são a DECOMPOSIÇÃO (mão de obra, peças, taxas, terceiros, descontos) e somem quando
+// valem zero. A página pública do cliente (`/p/os/:token/orcamento`) manda todas zeradas e só o
+// total — porque o que importa ali é o que ele selecionou —, então a frase de vazio aparecia ao
+// lado de "Total R$ 469,00", com os três itens listados logo acima. Visto em 15/12/2026, na tela
+// de quem ia aprovar.
+describe("TotalsBar · o vazio só é vazio quando não há nada mesmo", () => {
+    /** Exatamente o que a página pública passa: decomposição zerada, total do que foi marcado. */
+    const comoNaPaginaPublica: TotalsBarTotals = {
+        maoDeObra: 0,
+        pecas: 0,
+        taxas: 0,
+        terceiros: 0,
+        descontos: 0,
+        total: 469,
+    };
+
+    it("com total, não diz que não há item", () => {
+        const html = renderToStaticMarkup(<TotalsBar totals={comoNaPaginaPublica} />);
+
+        expect(html).not.toContain("Nenhum item no orçamento ainda.");
+    });
+
+    it("sem total nenhum, continua dizendo — aí é verdade", () => {
+        const html = renderToStaticMarkup(<TotalsBar totals={{ ...comoNaPaginaPublica, total: 0 }} />);
+
+        expect(html).toContain("Nenhum item no orçamento ainda.");
+    });
+
+    it("com decomposição, a frase nunca aparece", () => {
+        const html = renderToStaticMarkup(<TotalsBar totals={totais} />);
+
+        expect(html).not.toContain("Nenhum item no orçamento ainda.");
+    });
+});

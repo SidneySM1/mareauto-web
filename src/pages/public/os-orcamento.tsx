@@ -10,7 +10,7 @@
 //   · desmarcar item de SEGURANÇA abre a confirmação explícita de RN-17 (e ela vai no hash do aceite);
 //   · recusar tudo exige motivo (chips de `RejectReasonChips`);
 //   · link vencido não aceita decisão, mas oferece "Pedir orçamento atualizado" (quote.update_requested).
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle, Copy01, MessageChatCircle, ShieldTick } from "@untitledui/icons";
@@ -31,6 +31,38 @@ import { notify } from "@/lib/notify";
 import { cx } from "@/utils/cx";
 import { formatMoney } from "@/utils/money";
 
+/** O que ainda falta para a decisão poder ser enviada. */
+export type Impedimento = "seguranca" | "motivo" | "nome" | "aceite";
+
+export interface EstadoDaDecisao {
+    nome: string;
+    aceite: boolean;
+    segurancaSemConfirmar: boolean;
+    recusaTotal: boolean;
+    motivo: string | null;
+}
+
+/**
+ * O PRIMEIRO impedimento na ordem em que a página o mostra — ou `null` quando dá para enviar.
+ *
+ * Existe porque o botão fica numa barra GRUDADA no rodapé e o que bloqueia fica no meio da página.
+ * Em 15/12/2026 o dono tentou aprovar um orçamento pelo celular, tocou em "Aprovar selecionados" e,
+ * da tela dele, não aconteceu nada: a validação rodou e escreveu "Marque a autorização para
+ * continuar" — fora da dobra, acima do botão. Ele concluiu que o sistema estava quebrado, e do lado
+ * da oficina o orçamento seguia "Enviado". Ninguém dos dois lados sabia.
+ *
+ * A ordem é a do DOM, não a de importância: rolar para o primeiro de cima para baixo leva a pessoa
+ * ao começo do que falta, e o resto ela encontra descendo. Rolar para o "mais grave" a jogaria para
+ * o meio da página sem contexto.
+ */
+export function primeiroImpedimento(e: EstadoDaDecisao): Impedimento | null {
+    if (e.segurancaSemConfirmar) return "seguranca";
+    if (e.recusaTotal && !e.motivo) return "motivo";
+    if (e.nome.trim().length < 2) return "nome";
+    if (!e.aceite) return "aceite";
+    return null;
+}
+
 export default function PublicOsOrcamentoPage() {
     const { token = "" } = useParams();
 
@@ -43,6 +75,11 @@ export default function PublicOsOrcamentoPage() {
     const [tentou, setTentou] = useState(false);
     const [foto, setFoto] = useState<number | null>(null);
     const [resultado, setResultado] = useState<{ rotulo: string; total: number; previsao: string | null } | null>(null);
+
+    // Âncoras para rolar até o que falta (ver `primeiroImpedimento`).
+    const refItens = useRef<HTMLDivElement>(null);
+    const refMotivo = useRef<HTMLElement>(null);
+    const refDados = useRef<HTMLElement>(null);
 
     const consulta = useQuery({
         queryKey: orcamentoKeys.publico(token),
@@ -215,9 +252,32 @@ export default function PublicOsOrcamentoPage() {
     const segurancaSemConfirmar = itensAbertos.some(
         (i) => i.urgencia === "Safety" && !aprovados.has(i.id) && !confirmados.has(i.id),
     );
-    const podeEnviar = nome.trim().length >= 2 && aceite && !segurancaSemConfirmar && (!recusaTotal || !!motivo);
+    // Quem decide se dá para enviar é `primeiroImpedimento` — uma regra só, e testável.
 
     const lightbox: LightboxPhoto[] = fotos.map((f, i) => ({ id: String(i), url: f.url, legenda: f.legenda, contexto: null }));
+
+    /**
+     * Leva a pessoa até o que falta e devolve o foco.
+     *
+     * `block: "center"` e não `"start"`: a barra de ações é grudada no rodapé e o cabeçalho da
+     * página também ocupa espaço; alinhar pelo topo esconderia o campo atrás de um dos dois.
+     */
+    function levarAte(onde: Impedimento) {
+        const alvo = onde === "seguranca" ? refItens.current : onde === "motivo" ? refMotivo.current : refDados.current;
+        if (!alvo) return;
+
+        alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+        // O campo de nome é o único que recebe digitação; nos outros o foco iria para um contêiner.
+        if (onde === "nome") alvo.querySelector("input")?.focus({ preventScroll: true });
+    }
+
+    /** O que o botão faz: marca que tentou, e ou envia ou leva até o impedimento. */
+    function tentarEnviar() {
+        setTentou(true);
+        const falta = primeiroImpedimento({ nome, aceite, segurancaSemConfirmar, recusaTotal, motivo });
+        if (falta) levarAte(falta);
+        else decidir.mutate();
+    }
 
     function alternar(item: ItemPublico) {
         setAprovados((atual) => {
@@ -275,6 +335,11 @@ export default function PublicOsOrcamentoPage() {
                 </section>
             )}
 
+            {/* `flex flex-col gap-4` é o MESMO do pai (`Casca`): envolver os dois grupos num
+                contêiner idêntico mantém o espaçamento exatamente como era, e dá uma caixa de
+                verdade para o `scrollIntoView` — `display: contents` não tem caixa e seria
+                ignorado em silêncio. */}
+            <div ref={refItens} className="flex flex-col gap-4">
             <GrupoDeItens
                 titulo={GRUPO_PUBLICO_LABELS.recomendadoAgora}
                 descricao="O que afeta a segurança ou pode dar problema maior se esperar."
@@ -303,6 +368,7 @@ export default function PublicOsOrcamentoPage() {
                 onToggle={alternar}
                 onConfirmar={() => undefined}
             />
+            </div>
 
             {sinal && sinal.valor > 0 && (
                 <section className="flex flex-col gap-3 rounded-2xl bg-primary p-4 ring-1 ring-secondary ring-inset">
@@ -337,7 +403,7 @@ export default function PublicOsOrcamentoPage() {
             )}
 
             {recusaTotal && (
-                <section className="rounded-2xl bg-primary p-4 ring-1 ring-secondary ring-inset">
+                <section ref={refMotivo} className="rounded-2xl bg-primary p-4 ring-1 ring-secondary ring-inset">
                     <RejectReasonChips
                         value={motivo}
                         onChange={setMotivo}
@@ -349,7 +415,7 @@ export default function PublicOsOrcamentoPage() {
                 </section>
             )}
 
-            <section className="flex flex-col gap-4 rounded-2xl bg-primary p-4 ring-1 ring-secondary ring-inset">
+            <section ref={refDados} className="flex flex-col gap-4 rounded-2xl bg-primary p-4 ring-1 ring-secondary ring-inset">
                 <Input
                     label="Seu nome"
                     isRequired
@@ -408,10 +474,7 @@ export default function PublicOsOrcamentoPage() {
                             isLoading={decidir.isPending}
                             showTextWhileLoading
                             isDisabled={recusaTotal}
-                            onClick={() => {
-                                setTentou(true);
-                                if (podeEnviar && !recusaTotal) decidir.mutate();
-                            }}
+                            onClick={tentarEnviar}
                         >
                             Aprovar selecionados ({formatMoney(totalSelecionado)})
                         </Button>
@@ -422,10 +485,7 @@ export default function PublicOsOrcamentoPage() {
                                 className="min-h-14 w-full sm:w-auto"
                                 isLoading={decidir.isPending}
                                 showTextWhileLoading
-                                onClick={() => {
-                                    setTentou(true);
-                                    if (podeEnviar) decidir.mutate();
-                                }}
+                                onClick={tentarEnviar}
                             >
                                 Recusar tudo
                             </Button>

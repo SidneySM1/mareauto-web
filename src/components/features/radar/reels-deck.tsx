@@ -36,6 +36,31 @@ export interface ReelsDeckProps {
 /** Quantas imagens à frente são pré-carregadas (TELAS §5.3). */
 export const IMAGENS_PRE_CARREGADAS = 3;
 
+/** A variável CSS que carrega o quanto do cartão está à vista (1 = inteiro, 0 = saiu). */
+export const VAR_VISIVEL = "--radar-visivel";
+
+/**
+ * Quanto o rodapé de ações aparece, dado QUANTO do cartão está na tela.
+ *
+ * <b>Por que existe:</b> no celular o rodapé (Pular · Match · Mais) fica colado na base do cartão,
+ * e durante a rolagem ele passa bem debaixo do polegar — que é exatamente onde o dedo está, porque
+ * foi ele quem empurrou. Match manda mensagem para um cliente de verdade; errar ali é caro.
+ *
+ * A curva é deliberada: o rodapé fica CHEIO enquanto o cartão está confortavelmente na tela
+ * (acima de 85%) e some por completo na metade. Não é linear porque linear deixaria o botão em
+ * 70% de opacidade — visível, clicável e já fora de lugar, o pior dos dois mundos. Assim ele
+ * responde ao gesto desde o começo e vira "não dá para tocar" bem antes de confundir.
+ *
+ * Volta sozinho ao rolar de volta: é uma função da posição, não um estado com memória.
+ */
+export function opacidadeDoRodape(visivel: number): number {
+    if (!Number.isFinite(visivel)) return 1;
+    const limpo = Math.min(Math.max(visivel, 0), 1);
+    if (limpo >= 0.85) return 1;
+    if (limpo <= 0.5) return 0;
+    return (limpo - 0.5) / 0.35;
+}
+
 /** `prefers-reduced-motion` como hook: inicia em `false` e lê no efeito (seguro fora do navegador). */
 export function usePrefersReducedMotion() {
     const [reduzir, setReduzir] = useState(false);
@@ -86,6 +111,31 @@ export function ReelsDeck({ cartoes, ativo, onAtivoChange, onExibido, rodape, ch
         for (const filho of Array.from(raiz.querySelectorAll<HTMLElement>("[data-indice]"))) observador.observe(filho);
         return () => observador.disconnect();
     }, [cartoes, onAtivoChange, onExibido]);
+
+    // O ESMAECER DO RODAPÉ. Um segundo observador, com degraus finos, escreve a opacidade numa
+    // VARIÁVEL CSS do próprio elemento — sem `setState`, porque isto dispara dezenas de vezes por
+    // gesto e um re-render por degrau derrubaria o encaixe no celular do pátio.
+    //
+    // Fora com `prefers-reduced-motion`: ali não há encaixe nem cartão passando pelo polegar, e
+    // quem pediu menos movimento não deve ganhar um elemento que pisca.
+    useEffect(() => {
+        const raiz = container.current;
+        if (!raiz || reduzirMovimento || typeof IntersectionObserver === "undefined") return;
+
+        const degraus = Array.from({ length: 21 }, (_, i) => i / 20);
+        const observador = new IntersectionObserver(
+            (entradas) => {
+                for (const entrada of entradas) {
+                    const alvo = entrada.target as HTMLElement;
+                    alvo.style.setProperty(VAR_VISIVEL, String(opacidadeDoRodape(entrada.intersectionRatio)));
+                }
+            },
+            { root: raiz, threshold: degraus },
+        );
+
+        for (const filho of Array.from(raiz.querySelectorAll<HTMLElement>("[data-indice]"))) observador.observe(filho);
+        return () => observador.disconnect();
+    }, [cartoes, reduzirMovimento]);
 
     // Mudança de índice vinda do TECLADO (↑/↓, J/K) rola o deck até o cartão.
     const irPara = useCallback(

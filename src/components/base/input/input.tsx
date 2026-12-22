@@ -68,15 +68,21 @@ export const InputBase = ({
 
     const inputSize = context?.size || size;
 
+    // 44 px DE ALTURA MÍNIMA NO CELULAR, e só nele (`max-sm:`, abaixo de 640 px).
+    //
+    // Medido em 390 px na suíte de responsividade: três campos de `/os/nova` com 40 px de alvo,
+    // abaixo do mínimo de 44 px que o próprio projeto fixa (docs/CONTEXTO.md:146). No desktop os
+    // 40 px ficam: lá o alvo é o ponteiro do mouse, de um pixel, e esticar todo campo do sistema
+    // mudaria o ritmo de telas densas como a OS sem resolver problema nenhum.
     const sizes = sortCx({
         sm: {
-            root: cx("px-3 py-2 text-sm", hasLeadingIcon && "pl-9", hasTrailingIcon && "pr-9"),
+            root: cx("px-3 py-2 text-sm max-sm:min-h-11", hasLeadingIcon && "pl-9", hasTrailingIcon && "pr-9"),
             iconLeading: "left-3 size-4 stroke-[2.25px]",
             iconTrailing: "right-3",
             shortcut: "pr-1.5",
         },
         md: {
-            root: cx("px-3 py-2 text-md", hasLeadingIcon && "pl-10", hasTrailingIcon && "pr-9"),
+            root: cx("px-3 py-2 text-md max-sm:min-h-11", hasLeadingIcon && "pl-10", hasTrailingIcon && "pr-9"),
             iconLeading: "left-3 size-5",
             iconTrailing: "right-3",
             shortcut: "pr-2",

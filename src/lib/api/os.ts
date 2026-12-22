@@ -679,7 +679,8 @@ export interface ItemDaEntrega {
     quoteItemId: string;
     descricao: string;
     quantidade: number;
-    valorTotal: number;
+    /** O nome do campo no DTO é `total`; `valorTotal` nunca existiu e vinha `undefined` na tela. */
+    total: number;
     urgencia: Urgency;
     execucao: ExecutionStatus;
     /** Vem do mecânico; a conferência confirma ou pede justificativa. */

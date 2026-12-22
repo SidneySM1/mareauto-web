@@ -33,6 +33,27 @@ export interface TransicaoSheetProps {
 /** Transições que exigem motivo (T06, T08, T12, T14, T18, T21, T24, T25b) ou justificativa (T28, T29). */
 const EXIGE_MOTIVO: ServiceOrderStatus[] = ["Cancelled"];
 
+/**
+ * A frase do erro SEM a lista que vem logo abaixo dela.
+ *
+ * O servidor manda as duas coisas de propósito: `message` é completa e se basta (um toast, um log,
+ * um cliente que só lê o texto), e `motivos[]` é a mesma informação em pedaços. Esta folha mostrava
+ * as DUAS — a frase, que já junta todos os motivos, e a lista repetindo cada um. Com três itens em
+ * aberto, a pessoa lia seis vezes a mesma coisa (visto em 15/12/2026, na OS #98).
+ *
+ * Corta no ponto onde a lista começa. Se o texto não contiver a lista (mensagem de outro formato,
+ * servidor mais novo), devolve a frase inteira — nunca engole o erro.
+ */
+export function cabecalhoDoErro(erro: string, motivos: string[]): string {
+    if (motivos.length === 0) return erro;
+
+    const juntos = motivos.join("; ");
+    const corte = erro.indexOf(juntos);
+    if (corte < 0) return erro;
+
+    return erro.slice(0, corte).trimEnd() || erro;
+}
+
 export function TransicaoSheet({ open, onClose, osId, osNumero, de, para, rowVersion, onConcluido }: TransicaoSheetProps) {
     const [motivo, setMotivo] = useState<string | null>(null);
     const [justificativa, setJustificativa] = useState("");
@@ -150,7 +171,7 @@ export function TransicaoSheet({ open, onClose, osId, osNumero, de, para, rowVer
                     <div role="alert" className="flex flex-col gap-1 rounded-lg bg-error-primary px-3 py-2 text-sm text-error-primary">
                         <p className="flex items-start gap-2 font-medium">
                             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                            {erro}
+                            {cabecalhoDoErro(erro, motivos)}
                         </p>
                         {motivos.length > 0 && (
                             <ul className="ml-6 list-disc">

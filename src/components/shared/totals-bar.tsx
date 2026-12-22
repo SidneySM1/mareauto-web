@@ -85,7 +85,15 @@ export function TotalsBar({ totals, actions, status, showApproved, sticky = true
                             </dd>
                         </div>
                     ))}
-                    {linhas.length === 0 && <dt className="py-1 text-sm text-tertiary">Nenhum item no orçamento ainda.</dt>}
+                    {/* Só quando NÃO HÁ NADA mesmo. Estas linhas são a DECOMPOSIÇÃO (mão de obra,
+                        peças, taxas) e somem quando valem zero; a página pública do cliente manda
+                        todas zeradas e só o total, então a frase aparecia embaixo de uma lista
+                        cheia de itens, ao lado de "Total R$ 469,00" — visto em 15/12/2026, na
+                        frente de quem ia aprovar. Com total diferente de zero, a linha de total
+                        logo abaixo já diz o que precisa ser dito. */}
+                    {linhas.length === 0 && totals.total === 0 && (
+                        <dt className="py-1 text-sm text-tertiary">Nenhum item no orçamento ainda.</dt>
+                    )}
                 </dl>
             </div>
 

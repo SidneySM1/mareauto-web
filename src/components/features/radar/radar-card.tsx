@@ -24,6 +24,7 @@ import { PlateBadge } from "@/components/shared/plate-badge";
 import { SilhuetaDoVeiculo } from "@/components/shared/vehicle-preview";
 import type { CartaoDoRadar } from "@/lib/api/radar";
 import { RADAR_PRIORITY_CHIP, RADAR_TEXTS } from "@/lib/labels/radar";
+import { VAR_VISIVEL } from "@/components/features/radar/reels-deck";
 import { cx } from "@/utils/cx";
 
 export interface RadarCardProps {
@@ -374,14 +375,34 @@ export function RadarCard({
                     // `grid-cols-3` e não `flex`: coluna de grade tem largura igual por construção,
                     // então "Match (sem contato)" (19 caracteres) não empurra os vizinhos como
                     // empurrava antes. Ele quebra em duas linhas dentro da própria coluna.
-                    <div className="grid grid-cols-3 items-stretch gap-1">
+                    // O RODAPÉ ESMAECE AO ROLAR (15/12/2026, a pedido do dono). A opacidade vem
+                    // da variável que o `ReelsDeck` escreve conforme o cartão sai da tela — cheia
+                    // enquanto ele está confortavelmente à vista, zero na metade. É função da
+                    // POSIÇÃO: volta sozinha ao rolar de volta, sem estado nenhum aqui.
+                    //
+                    // E `pointer-events-none` quando o cartão não é o ativo, porque opacidade 0
+                    // NÃO impede clique: no celular estes botões passam debaixo do polegar que
+                    // acabou de empurrar o cartão, e o Match manda mensagem a um cliente de
+                    // verdade. Sumir de vista sem sumir do toque seria o pior dos dois mundos.
+                    <div
+                        className={cx(
+                            "grid grid-cols-3 items-stretch gap-1",
+                            deck && "transition-opacity duration-150 motion-reduce:opacity-100!",
+                            deck && !ativo && "pointer-events-none",
+                        )}
+                        style={deck ? { opacity: `var(${VAR_VISIVEL}, 1)` } : undefined}
+                    >
                         <button
                             type="button"
                             onClick={onPular}
                             disabled={enviando}
                             className={cx(
                                 COLUNA,
-                                "text-secondary hover:bg-primary_hover disabled:cursor-not-allowed disabled:opacity-50",
+                                // `bg-secondary_hover` e não `bg-primary_hover`: o rodapé já está
+                                // sobre a superfície primária, e o tom de hover dela é quase o
+                                // mesmo fundo — o dono olhou e disse que "não tá tendo hover".
+                                // Tinha; não dava para ver.
+                                "text-secondary hover:bg-secondary_hover hover:text-primary disabled:cursor-not-allowed disabled:opacity-50",
                                 deck ? "min-h-14" : "min-h-11",
                             )}
                         >
@@ -396,7 +417,9 @@ export function RadarCard({
                             disabled={enviando}
                             className={cx(
                                 COLUNA,
-                                "bg-radar text-white disabled:cursor-not-allowed disabled:opacity-70",
+                                // O Match não tinha hover NENHUM: `bg-radar` é um `background-image`
+                                // (degradê), e mudar cor de fundo não o afeta. `brightness` afeta.
+                                "bg-radar text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70",
                                 deck ? "min-h-14 glow-radar" : "min-h-11",
                             )}
                         >
@@ -412,7 +435,7 @@ export function RadarCard({
                         <Dropdown.Root>
                             <AriaButton
                                 aria-label="Mais ações desta sugestão"
-                                className={cx(COLUNA, "text-secondary hover:bg-primary_hover", deck ? "min-h-14" : "min-h-11")}
+                                className={cx(COLUNA, "text-secondary hover:bg-secondary_hover hover:text-primary", deck ? "min-h-14" : "min-h-11")}
                             >
                                 <DotsHorizontal className="size-6 shrink-0" />
                                 <span>Mais</span>

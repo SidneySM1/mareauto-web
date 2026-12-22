@@ -42,7 +42,10 @@ export const ButtonTab = ({ id, isDisabled, children }: ButtonTabProps) => (
         id={id}
         isDisabled={isDisabled}
         className={cx(
-            "flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent px-3 text-sm font-semibold whitespace-nowrap text-quaternary outline-focus-ring transition duration-100 ease-linear",
+            // `max-sm:h-11` (44 px) e só no celular: medido em 390 px, a aba tinha 36 px de alvo,
+            // abaixo do mínimo do próprio projeto (docs/CONTEXTO.md:146). No desktop os 36 px
+            // ficam — lá o alvo é o ponteiro, e esticar mudaria o ritmo de telas densas.
+            "flex h-9 max-sm:h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent px-3 text-sm font-semibold whitespace-nowrap text-quaternary outline-focus-ring transition duration-100 ease-linear",
             "hover:text-secondary focus-visible:outline-2 focus-visible:outline-offset-2",
             "selected:border-primary selected:bg-primary_alt selected:text-secondary selected:shadow-xs",
             "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-quaternary",

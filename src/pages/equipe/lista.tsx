@@ -15,6 +15,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
+import { Toggle } from "@/components/base/toggle/toggle";
 import { InviteSlideout } from "@/components/features/equipe/invite-slideout";
 import { ReassignModal } from "@/components/features/equipe/reassign-modal";
 import { EmptyState, NoResults } from "@/components/shared/empty-state";
@@ -103,6 +104,27 @@ export default function EquipeListaPage() {
             );
         },
         onError: (error) => notify.warning("Não deu para trocar o papel", errorMessage(error)),
+    });
+
+    // O MARCADOR "TAMBÉM MECÂNICO" (21/12/2026). Pedido do dono no dia seguinte ao sistema entrar
+    // em operação, por um motivo concreto: a oficina tem três SÓCIOS que são os três MECÂNICOS.
+    //
+    // Como Dono eles sumiam da lista de responsável pela OS, da agenda por pessoa e das métricas
+    // por mecânico. Como Mecânico passavam a ver só as próprias OS e perdiam cancelar, reabrir,
+    // relatório gerencial, equipe e configurações. O marcador separa "o quanto pode" de "faz o
+    // serviço" — e NÃO mexe em permissão nenhuma.
+    const mudarAtendeNoPatio = useMutation({
+        mutationFn: ({ id, atende }: { id: string; atende: boolean }) => equipeApi.atualizar(id, { atendeNoPatio: atende }),
+        onSuccess: (resultado) => {
+            invalidar();
+            notify.success(
+                resultado.membro.atendeNoPatio
+                    ? `${resultado.membro.nome} agora aparece como responsável nas OS`
+                    : `${resultado.membro.nome} saiu da lista de responsáveis`,
+                resultado.membro.atendeNoPatio ? undefined : "As OS em que já é responsável continuam como estão.",
+            );
+        },
+        onError: (error) => notify.warning("Não deu para mudar", errorMessage(error)),
     });
 
     const mudarAtivo = useMutation({
@@ -200,6 +222,29 @@ export default function EquipeListaPage() {
                 onChange={(novo) => novo !== m.papel && trocarPapel.mutate({ id: m.id, papel: novo as UserRole })}
                 className="min-w-40"
             />
+        );
+    }
+
+    /**
+     * O marcador "também mecânico", só para Dono e Gerente.
+     *
+     * Some nos outros papéis em vez de aparecer desligado: Mecânico e Auxiliar JÁ são responsáveis
+     * pelo papel, e em Recepção/Comercial/Financeiro/Estoque o marcador não vale (o servidor
+     * recusa). Controle que aparece e não faz nada é pior que controle ausente.
+     */
+    function marcadorDePatio(m: Membro) {
+        if (m.papel !== "Owner" && m.papel !== "Manager") return null;
+        return (
+            <label className="flex items-center gap-2 text-xs text-tertiary">
+                <Toggle
+                    size="sm"
+                    isSelected={m.atendeNoPatio}
+                    isDisabled={mudarAtendeNoPatio.isPending}
+                    onChange={(valor) => mudarAtendeNoPatio.mutate({ id: m.id, atende: valor })}
+                    aria-label={`${m.nome} também atende no pátio`}
+                />
+                também mecânico
+            </label>
         );
     }
 
@@ -308,7 +353,12 @@ export default function EquipeListaPage() {
                                                 </div>
                                             </div>
                                         </Table.Cell>
-                                        <Table.Cell>{selectDePapel(m, "sm")}</Table.Cell>
+                                        <Table.Cell>
+                                            <div className="flex flex-col gap-1.5">
+                                                {selectDePapel(m, "sm")}
+                                                {marcadorDePatio(m)}
+                                            </div>
+                                        </Table.Cell>
                                         <Table.Cell>
                                             <Badge size="sm" color={MEMBRO_STATUS_COLORS[m.status]}>
                                                 {m.statusRotulo}
@@ -345,11 +395,14 @@ export default function EquipeListaPage() {
                                     // que lê melhor que texto cinza. Editável continua Select — tarja
                                     // bonita que não deixa editar seria pior que o texto.
                                     <p className="flex flex-wrap items-center gap-1.5 text-xs text-quaternary">
-                                        <RoleBadge papel={m.papel} rotulo={m.papelRotulo} />
+                                        <RoleBadge papel={m.papel} rotulo={m.papelRotuloCompleto} />
                                         {ultimoAcessoLabel(m.ultimoAcesso)}
                                     </p>
                                 ) : (
-                                    selectDePapel(m, "sm")
+                                    <div className="flex flex-col gap-1.5">
+                                        {selectDePapel(m, "sm")}
+                                        {marcadorDePatio(m)}
+                                    </div>
                                 )}
                             </div>
                         )}

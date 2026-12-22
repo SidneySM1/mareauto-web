@@ -41,6 +41,24 @@ const METODOS: { id: AcceptanceMethod; label: string; hint: string }[] = [
 
 const TIPOS_FISCAIS: FiscalDocumentType[] = ["None", "NFSe", "NFe", "Cupom"];
 
+/**
+ * A linha de apoio de cada item na conferência: "2× · R$ 249,00".
+ *
+ * Em 15/12/2026 ela aparecia como <b>"undefined× · —"</b> debaixo de TODO item, na última tela
+ * antes de o cliente assinar o termo de entrega. Eram dois enganos no mesmo lugar: o tipo do front
+ * declarava `quantidade` e `valorTotal`, e a API mandava só `total` — nenhum dos dois nomes
+ * existia na resposta. O `undefined` ia cru para a tela e o dinheiro virava travessão.
+ *
+ * A quantidade agora vem da API; some quando é 1, porque "1×" não informa nada e só polui a linha
+ * de um orçamento de oficina, onde a maioria dos itens é unitária.
+ */
+export function hintDoItem(item: { quantidade?: number | null; total?: number | null }): string {
+    const valor = moneyLabel(item.total ?? 0);
+    const qtd = item.quantidade ?? 1;
+
+    return qtd > 1 ? `${qtd}× · ${valor}` : valor;
+}
+
 export default function OsEntregaPage() {
     const { id = "" } = useParams();
     const navigate = useNavigate();
@@ -256,7 +274,7 @@ export default function OsEntregaPage() {
                                             <Checkbox
                                                 size="md"
                                                 label={item.descricao}
-                                                hint={`${item.quantidade}× · ${moneyLabel(item.valorTotal)}`}
+                                                hint={hintDoItem(item)}
                                                 isSelected={estado.executado}
                                                 onChange={(executado) =>
                                                     setExecutados((atual) => ({ ...atual, [item.quoteItemId]: { ...estado, executado } }))

@@ -31,6 +31,10 @@ export interface Membro {
     /** Cor na agenda (`#RRGGBB`). */
     cor: string | null;
     especialidades: string[];
+    /** Dono ou Gerente que também põe a mão no carro — entra na lista de responsável pela OS. */
+    atendeNoPatio: boolean;
+    /** Como a EQUIPE lê o papel: "Dono · Mecânico" com o marcador, "Dono" sem. Nunca vai ao cliente. */
+    papelRotuloCompleto: string;
     comissaoPercentual: number | null;
     notificarPorWhatsApp: boolean;
     filialId: string | null;
@@ -72,6 +76,8 @@ export interface AtualizarMembroBody {
     cor?: string | null;
     filialId?: string | null;
     notificarPorWhatsApp?: boolean;
+    /** Só aceito para Dono e Gerente; nos outros papéis o servidor recusa com 400. */
+    atendeNoPatio?: boolean;
 }
 
 export interface MembroAtualizado {

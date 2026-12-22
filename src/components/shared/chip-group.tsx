@@ -93,7 +93,7 @@ export function ChipGroup(props: ChipGroupProps) {
                             "hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2",
                             "selected:bg-brand-primary selected:text-brand-secondary selected:ring-brand",
                             "disabled:cursor-not-allowed disabled:opacity-50",
-                            size === "md" ? "min-h-11 px-4 text-sm" : "min-h-9 px-3 text-sm",
+                            size === "md" ? "min-h-11 px-4 text-sm" : "min-h-9 max-sm:min-h-11 px-3 text-sm",
                         )}
                     >
                         {Icon && <Icon className="size-4" />}
@@ -109,7 +109,7 @@ export function ChipGroup(props: ChipGroupProps) {
                     className={cx(
                         "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-secondary font-medium whitespace-nowrap text-secondary ring-1 ring-secondary outline-focus-ring transition ring-inset",
                         "hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2",
-                        size === "md" ? "min-h-11 px-4 text-sm" : "min-h-9 px-3 text-sm",
+                        size === "md" ? "min-h-11 px-4 text-sm" : "min-h-9 max-sm:min-h-11 px-3 text-sm",
                     )}
                 >
                     +{quantosFaltam} mais

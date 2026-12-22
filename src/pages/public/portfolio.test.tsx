@@ -196,12 +196,37 @@ describe("/port/:id · vitrine pública", () => {
         expect(html).toContain("Pedir orçamento no WhatsApp");
     });
 
-    it("sem capa, o fundo é o da marca; sem filial, nada de linha vazia", () => {
+    it("sem capa, o fundo é o GRADIENTE da marca; sem filial, nada de linha vazia", () => {
+        // Era `bg-brand-section` (cor chapada) até 14/12/2026. Virou gradiente a pedido do dono:
+        // bloco chapado numa página que abre em tela cheia de celular parece "não carregou".
         const html = render({ ...COMPLETO, capaUrl: null, filial: null, logoUrl: null });
 
-        expect(html).toContain("bg-brand-section");
+        expect(html).toContain("from-brand-700");
         expect(html).toContain("Maré Auto Centro");
         expect(html).not.toContain("Unidade Icaraí");
+    });
+
+    it("sem logo, a capa mostra as INICIAIS da oficina — não a marca do sistema", () => {
+        // A vitrine é DA OFICINA. O símbolo do Maré Auto no topo faria uma oficina qualquer
+        // parecer se chamar Maré Auto; ele tem lugar próprio, no rodapé.
+        const html = render({ ...COMPLETO, capaUrl: null, logoUrl: null, oficina: "Auto Center do Zé" });
+
+        expect(html).toContain(">AC<");
+    });
+
+    it("sem filial, a capa diz quantos serviços a oficina publicou", () => {
+        // O número já vinha na resposta (`totalDeServicos`) e não aparecia em lugar nenhum. É a
+        // resposta à pergunta que trouxe a pessoa, antes de ela rolar a lista.
+        const html = render({ ...COMPLETO, capaUrl: null, filial: null });
+
+        expect(html).toContain("serviços na lista");
+    });
+
+    it("o rodapé assina a vitrine com a marca do sistema", () => {
+        const html = render(COMPLETO);
+
+        expect(html).toContain("Vitrine feita com Maré Auto");
+        expect(html).toContain("/brand/logo.svg");
     });
 
     it("sem endereço, horários e telefone o bloco da oficina não aparece", () => {
