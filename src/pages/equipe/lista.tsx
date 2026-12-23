@@ -17,7 +17,7 @@ import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Can } from "@/components/shared/role-gate";
-import { formatMoney } from "@/utils/money";
+import { rotuloDoSalarioNaEquipe } from "@/lib/labels/financeiro";
 import { InviteSlideout } from "@/components/features/equipe/invite-slideout";
 import { SalarioSheet } from "@/components/features/equipe/salario-sheet";
 import { ReassignModal } from "@/components/features/equipe/reassign-modal";
@@ -247,10 +247,17 @@ export default function EquipeListaPage() {
     function marcadorDeSalario(m: Membro) {
         return (
             <Can permission="financeiro.pagar">
-                <Button size="sm" color="link-gray" className="min-h-11" iconLeading={Wallet02} onClick={() => setSalarioDe(m)}>
-                    {m.salarioMensal
-                        ? `${formatMoney(m.salarioMensal)}${m.temContaFixaDeSalario ? " · todo mês" : ""}`
-                        : "Definir salário"}
+                <Button
+                    size="sm"
+                    // Amarelo quando há salário SEM conta fixa: a linha precisa dizer que aquele
+                    // valor não vira nada. Antes mostrava só "R$ 2.800,00", que lê como pronto — e
+                    // a pessoa ia procurar a conta em A pagar e não achava, sem nada explicando.
+                    color={m.salarioMensal && !m.temContaFixaDeSalario ? "link-color" : "link-gray"}
+                    className="min-h-11"
+                    iconLeading={Wallet02}
+                    onClick={() => setSalarioDe(m)}
+                >
+                    {rotuloDoSalarioNaEquipe(m.salarioMensal, m.temContaFixaDeSalario)}
                 </Button>
             </Can>
         );

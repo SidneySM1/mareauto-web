@@ -22,6 +22,7 @@ import type {
     PaymentRecordStatus,
     ReceivableStatus,
 } from "@/lib/api/types";
+import { formatMoney } from "@/utils/money";
 
 /** Formas de pagamento (FIN-01), na ordem em que o balcão usa. */
 export const PAGAMENTO_FORMA_LABELS: Record<PaymentMethod, string> = {
@@ -454,4 +455,16 @@ export function resumoDaContaFixa(
 export function diaQueNaoExisteEmTodoMes(vencimento: string, periodicidade: PayableRecurrence): boolean {
     if (periodicidade === "Weekly" || periodicidade === "Biweekly") return false;
     return Number(vencimento.slice(8, 10)) >= 29;
+}
+
+/**
+ * O que a linha da Equipe mostra no lugar do salário. TRÊS estados, e o do meio é o que importa:
+ * salário gravado SEM conta fixa não vira nada, e a linha tem de dizer isso.
+ *
+ * Antes mostrava só "R$ 2.800,00", que lê como pronto — e quem definiu o salário ia procurar a
+ * conta em A pagar, não achava, e não havia nada na tela explicando. Encontrado pelo dono usando.
+ */
+export function rotuloDoSalarioNaEquipe(salario: number | null, temContaFixa: boolean): string {
+    if (!salario) return "Definir salário";
+    return `${formatMoney(salario)} · ${temContaFixa ? "todo mês" : "sem conta fixa"}`;
 }

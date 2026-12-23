@@ -140,7 +140,7 @@ export function SalarioSheet({ membro, open, onClose }: SalarioSheetProps) {
                         <span className="text-xs text-quaternary">
                             {membro.temContaFixaDeSalario
                                 ? "Esta pessoa já tem conta fixa de salário. Criar de novo não duplica — atualiza a que existe."
-                                : "O salário aparece todo mês em A pagar, sem ninguém lançar."}
+                                : "O salário aparece todo mês em A pagar, sem ninguém lançar. Desligado, o valor fica só registrado aqui e NÃO vira conta."}
                         </span>
                     </span>
                 </label>

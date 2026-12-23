@@ -18,6 +18,7 @@ import {
     CONTA_STATUS_LABELS,
     diaQueNaoExisteEmTodoMes,
     proximasOcorrencias,
+    rotuloDoSalarioNaEquipe,
     resumoDaContaFixa,
     rotuloDoDiaDoMes,
     somarDias,
@@ -153,5 +154,24 @@ describe("os Record cobrem todas as chaves do tipo", () => {
     it("periodicidade", () => {
         const todas: PayableRecurrence[] = ["Weekly", "Biweekly", "Monthly", "Quarterly", "Semiannual", "Annual"];
         for (const p of todas) expect(CONTA_PERIODICIDADE_LABELS[p]).toBeTruthy();
+    });
+});
+
+describe("o salário na linha da Equipe", () => {
+    it("sem salário, convida a definir", () => {
+        expect(rotuloDoSalarioNaEquipe(null, false)).toBe("Definir salário");
+        expect(rotuloDoSalarioNaEquipe(0, false)).toBe("Definir salário");
+    });
+
+    it("com conta fixa, diz que volta todo mês", () => {
+        expect(rotuloDoSalarioNaEquipe(2800, true)).toContain("todo mês");
+        expect(rotuloDoSalarioNaEquipe(2800, true)).toContain("2.800,00");
+    });
+
+    it("SEM conta fixa, a linha avisa que aquele valor não vira nada", () => {
+        // O estado do meio é o que importa, e foi o dono usando que o encontrou: antes a linha
+        // mostrava só "R$ 2.800,00", que lê como pronto, e a conta nunca aparecia em A pagar.
+        expect(rotuloDoSalarioNaEquipe(2800, false)).toContain("sem conta fixa");
+        expect(rotuloDoSalarioNaEquipe(2800, false)).not.toContain("todo mês");
     });
 });
